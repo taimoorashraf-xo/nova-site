@@ -138,7 +138,7 @@ require __DIR__ . '/partials/header.php';
         <p style="margin:0 0 2px"><?= e($o['customer_name'] ?? 'Guest') ?></p>
         <p class="muted" style="margin:0;font-size:13px"><?= e($o['customer_email'] ?? '') ?></p>
         <p class="muted" style="margin:8px 0 0;font-size:13px"><strong>Phone:</strong> <?= e($o['shipping_phone'] ?? '—') ?></p>
-        <p class="muted" style="margin:4px 0 0;font-size:13px"><strong>Payment:</strong> <?= e($o['payment_method'] ?? '—') ?></p>
+        <p class="muted" style="margin:4px 0 0;font-size:13px"><strong>Payment:</strong> <?= e(payment_label($o['payment_method'])) ?></p>
       </div>
       <div>
         <h3 style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#74736e;margin-bottom:6px">Shipping address</h3>

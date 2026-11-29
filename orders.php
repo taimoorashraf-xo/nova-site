@@ -37,6 +37,7 @@ require __DIR__ . '/partials/header.php';
             <li><?= e($it['product_name']) ?> &times; <?= (int) $it['quantity'] ?></li>
           <?php endforeach; ?>
         </ul>
+        <p style="margin:12px 0 0"><a class="text-link" href="order.php?id=<?= (int) $o['id'] ?>">View order details &rarr;</a></p>
       </div>
     <?php endforeach; ?>
   </div>

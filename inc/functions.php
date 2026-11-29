@@ -17,6 +17,16 @@ function line_total($price, int $quantity): float {
     return round((float) $price * $quantity, 2);
 }
 
+/** Human-readable label for a stored payment method code. */
+function payment_label(?string $method): string {
+    $method = trim((string) $method);
+    if ($method === '') {
+        return '—';
+    }
+    $labels = ['cod' => 'Cash on delivery'];
+    return $labels[strtolower($method)] ?? ucfirst($method);
+}
+
 /** Store timestamps are UTC; visitors and administrators read local time. */
 function app_timezone(): DateTimeZone {
     static $timezone;

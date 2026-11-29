@@ -223,6 +223,30 @@ $runner->same(302, $r['status'], 'customer can log in with the new password');
 $r = $guest->get('/account.php', false);
 $runner->same(302, $r['status'], 'account page requires a signed-in customer');
 
+// ---------- customer order details ----------
+$r = $alice->get('/orders.php');
+$runner->check(preg_match('/order\.php\?id=(\d+)/', $r['body'], $m) === 1, 'order history links to order details');
+$customerOrderId = (int) ($m[1] ?? 0);
+
+$r = $alice->get('/order.php?id=' . $customerOrderId);
+$runner->same(200, $r['status'], 'customer can open their own order');
+$runner->contains($r['body'], 'Order details', 'order page renders the details heading');
+$runner->contains($r['body'], 'Orbit Hoodie', 'order page lists purchased products');
+$runner->contains($r['body'], 'Cash on delivery', 'order page shows the payment method');
+$runner->contains($r['body'], '12 Audit Lane', 'order page shows the address used at checkout');
+$runner->contains($r['body'], '03001234567', 'order page shows the contact phone');
+$runner->contains($r['body'], 'Rs 6,500', 'order page shows prices and totals');
+
+$r = $bob->get('/order.php?id=' . $customerOrderId);
+$runner->same(404, $r['status'], 'another customer cannot read the order');
+$runner->contains($r['body'], 'couldn', 'foreign order shows the not-found page');
+
+$r = $guest->get('/order.php?id=' . $customerOrderId, false);
+$runner->same(302, $r['status'], 'guest is redirected from order details');
+
+$r = $alice->get('/order.php?id=99999');
+$runner->same(404, $r['status'], 'unknown order id returns not found');
+
 // customers cannot read admin pages
 $r = $alice->get('/admin/dashboard.php', false);
 $runner->same(302, $r['status'], 'customer is refused the admin dashboard');
@@ -349,6 +373,7 @@ $runner->contains($r['body'], 'still has', 'category with products cannot be del
 // ---------- admin orders and stock restore ----------
 $r = $admin->get('/admin/orders.php');
 $runner->contains($r['body'], TEST_CUSTOMER_EMAIL, 'admin order view shows the customer');
+$runner->contains($r['body'], 'Cash on delivery', 'admin order view shows a readable payment method');
 $runner->check(preg_match('/name="id" value="(\d+)"/', $r['body'], $m) === 1, 'admin order view exposes an order id');
 $orderId = (int) ($m[1] ?? 0);
 $csrf = Http::csrf($r['body']);
