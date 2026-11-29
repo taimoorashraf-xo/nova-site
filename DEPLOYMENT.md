@@ -1,5 +1,9 @@
 # Deploying the Nova demo on InfinityFree (free hosting)
 
+> The live demonstration currently runs on **Alwaysdata** — see
+> [LIVE.md](LIVE.md). This InfinityFree guide is kept as a tested alternative
+> free host (its capability audit and the package are the same).
+
 This guide deploys the university demonstration build to a free InfinityFree
 account. No paid services, domains or add-ons are required.
 

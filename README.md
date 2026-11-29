@@ -2,6 +2,9 @@
 
 One PHP + SQLite site: storefront and admin panel sharing one database.
 
+**Live demo: <https://nova-demo.alwaysdata.net>** — a free Alwaysdata deployment
+using PHP 8.3 and SQLite. Deployment details and limitations: [LIVE.md](LIVE.md).
+
 ## Requirements
 
 - PHP 8.0 or newer (developed and tested on PHP 8.3)
