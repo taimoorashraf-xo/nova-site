@@ -8,6 +8,12 @@ $admin = current_admin($db);
 $active = 'orders';
 $pageTitle = 'Orders';
 $statuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+$statusFilter = (string) ($_GET['status'] ?? '');
+if (!in_array($statusFilter, $statuses, true)) {
+    $statusFilter = '';
+}
+$q = trim((string) ($_GET['q'] ?? ''));
+$pageRequest = query_int($_GET['page'] ?? 1);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
@@ -86,12 +92,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
-$orders = $db->query("
+// ---------- filtered, paginated order list ----------
+$where = [];
+$params = [];
+if ($q !== '') {
+    $where[] = '(c.name LIKE ? OR c.email LIKE ? OR CAST(o.id AS TEXT) = ?)';
+    $like = '%' . $q . '%';
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $q;
+}
+if ($statusFilter !== '') {
+    $where[] = 'o.status = ?';
+    $params[] = $statusFilter;
+}
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+$countStmt = $db->prepare("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id" . $whereSql);
+$countStmt->execute($params);
+$pager = pagination((int) $countStmt->fetchColumn(), 10, $pageRequest);
+
+$listStmt = $db->prepare("
     SELECT o.*, c.name AS customer_name, c.email AS customer_email
     FROM orders o
     LEFT JOIN customers c ON c.id = o.customer_id
+    " . $whereSql . "
     ORDER BY o.id DESC
-")->fetchAll();
+    LIMIT " . (int) $pager['per_page'] . " OFFSET " . (int) $pager['offset']);
+$listStmt->execute($params);
+$orders = $listStmt->fetchAll();
 
 $orderItems = [];
 if ($orders) {
@@ -109,8 +138,26 @@ require __DIR__ . '/partials/header.php';
 
 <div class="page-head"><div><p class="eyebrow">FULFILLMENT</p><h1>Orders</h1></div></div>
 
+<form method="get" class="filters">
+  <label class="grow">Search
+    <input name="q" value="<?= e($q) ?>" placeholder="Order number, customer name or email">
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="">All statuses</option>
+      <?php foreach ($statuses as $s): ?>
+        <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(ucfirst($s)) ?></option>
+      <?php endforeach; ?>
+    </select>
+  </label>
+  <button class="btn btn-sm" type="submit">Search</button>
+  <?php if ($q !== '' || $statusFilter !== ''): ?><a href="orders.php" style="font-size:13px">Clear</a><?php endif; ?>
+</form>
+
 <?php if (!$orders): ?>
-  <div class="card"><p class="muted" style="margin:0">No orders yet. New orders will appear here.</p></div>
+  <div class="card"><p class="muted" style="margin:0">
+    <?= ($q !== '' || $statusFilter !== '') ? 'No orders match those filters.' : 'No orders yet. New orders will appear here.' ?>
+  </p></div>
 <?php endif; ?>
 
 <?php foreach ($orders as $o): ?>
@@ -185,5 +232,7 @@ require __DIR__ . '/partials/header.php';
     </form>
   </div>
 <?php endforeach; ?>
+
+<?php require __DIR__ . '/partials/pagination.php'; ?>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

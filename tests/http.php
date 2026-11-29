@@ -553,6 +553,61 @@ $runner->contains($r['body'], 'Your cart is empty', 'sold-out line is removed fr
 $r = $bob->get('/cart.php');
 $runner->missing($r['body'], 'sold out', 'sold-out notice is not repeated after pruning');
 
+// ---------- admin search, filters and pagination ----------
+$r = $admin->get('/admin/products.php?q=Audit+Widget');
+$runner->contains($r['body'], 'Audit Widget', 'admin product search finds a match');
+$runner->missing($r['body'], 'Orbit Hoodie', 'admin product search excludes other products');
+
+$r = $admin->get('/admin/products.php?stock=out');
+$runner->contains($r['body'], 'Ephemeral Item', 'admin stock filter finds sold-out products');
+$runner->missing($r['body'], 'Orbit Hoodie', 'admin stock filter excludes available products');
+
+$r = $admin->get('/admin/products.php?q=zzzz-no-match');
+$runner->contains($r['body'], 'No products match', 'admin product search shows an empty state');
+
+$r = $admin->get('/admin/customers.php?q=' . urlencode(TEST_CUSTOMER_EMAIL));
+$runner->contains($r['body'], 'Alice Verified', 'admin customer search finds a match');
+$runner->missing($r['body'], 'Bob Tester', 'admin customer search excludes other customers');
+
+$r = $admin->get('/admin/customers.php?q=zzzz-no-match');
+$runner->contains($r['body'], 'No customers match', 'admin customer search shows an empty state');
+
+$r = $admin->get('/admin/orders.php?q=' . urlencode(TEST_CUSTOMER_EMAIL));
+$runner->contains($r['body'], TEST_CUSTOMER_EMAIL, 'admin order search matches the customer');
+$runner->missing($r['body'], 'No orders yet', 'admin order search keeps matching orders');
+
+$r = $admin->get('/admin/orders.php?status=shipped');
+$runner->contains($r['body'], 'No orders match', 'admin order status filter applies');
+
+// Create enough orders to need a second page (10 per page).
+for ($i = 0; $i < 10; $i++) {
+    $r = $alice->get('/product.php?id=1');
+    $csrf = Http::csrf($r['body']);
+    $alice->post('/product.php?id=1', ['csrf_token' => $csrf, 'qty' => 1], false);
+    $r = $alice->get('/checkout.php');
+    $csrf = Http::csrf($r['body']);
+    $alice->post('/checkout.php', [
+        'csrf_token' => $csrf,
+        'name' => 'Alice Verified',
+        'address' => '99 Verified Road',
+        'city' => 'Karachi',
+        'phone' => '03009998888',
+        'payment' => 'cod',
+    ], false);
+}
+
+$r = $admin->get('/admin/orders.php');
+$runner->contains($r['body'], 'Showing 1–10 of', 'admin order list starts on the first page');
+$runner->contains($r['body'], 'Page 1 of 2', 'admin order pager reports the page count');
+$runner->contains($r['body'], 'Next', 'admin order pager offers the next page');
+
+$r = $admin->get('/admin/orders.php?page=2');
+$runner->contains($r['body'], 'Showing 11–', 'admin order list shows the second page');
+$runner->contains($r['body'], 'Previous', 'admin order pager offers the previous page');
+
+$r = $admin->get('/admin/orders.php?page=99');
+$runner->contains($r['body'], 'Page 2 of 2', 'out-of-range page is clamped to the last page');
+
 // ---------- authorisation, CSRF and blocked paths ----------
 $r = $guest->get('/admin/dashboard.php', false);
 $runner->same(302, $r['status'], 'guest is refused the admin dashboard');

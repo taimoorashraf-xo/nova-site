@@ -381,3 +381,33 @@ function delete_product_image(?string $image): void {
         @unlink($path);
     }
 }
+// ---------- Admin pagination ----------
+/**
+ * Clamp a requested page and derive the values a list page needs.
+ *
+ * @return array{total:int, per_page:int, pages:int, page:int, offset:int, from:int, to:int, has_prev:bool, has_next:bool}
+ */
+function pagination(int $total, int $perPage, int $requestedPage): array {
+    $perPage = max(1, $perPage);
+    $pages = max(1, (int) ceil($total / $perPage));
+    $page = min(max(1, $requestedPage), $pages);
+    $offset = ($page - 1) * $perPage;
+
+    return [
+        'total' => $total,
+        'per_page' => $perPage,
+        'pages' => $pages,
+        'page' => $page,
+        'offset' => $offset,
+        'from' => $total === 0 ? 0 : $offset + 1,
+        'to' => min($total, $offset + $perPage),
+        'has_prev' => $page > 1,
+        'has_next' => $page < $pages,
+    ];
+}
+
+/** Clamp a positive integer query parameter. */
+function query_int($value, int $default = 1): int {
+    $value = is_scalar($value) ? (int) $value : 0;
+    return $value > 0 ? $value : $default;
+}

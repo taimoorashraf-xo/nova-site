@@ -159,3 +159,25 @@ $runner->same(null, product_image_path('uploads/products/' . str_repeat('a', 32)
 $runner->same(null, product_image_path(null), 'product_image_path() handles an empty value');
 delete_product_image('../../etc/passwd');
 $runner->check(true, 'delete_product_image() ignores paths outside uploads');
+
+// ---------- pagination ----------
+$empty = pagination(0, 10, 1);
+$runner->same(1, $empty['pages'], 'pagination() always has at least one page');
+$runner->same(0, $empty['from'], 'pagination() reports no rows for an empty list');
+$runner->check(!$empty['has_prev'] && !$empty['has_next'], 'pagination() has no links for an empty list');
+
+$first = pagination(25, 10, 1);
+$runner->same(3, $first['pages'], 'pagination() computes the page count');
+$runner->same(1, $first['from'], 'pagination() reports the first row');
+$runner->same(10, $first['to'], 'pagination() reports the last row of the page');
+$runner->check($first['has_next'] && !$first['has_prev'], 'pagination() links forward on the first page');
+
+$last = pagination(25, 10, 3);
+$runner->same(21, $last['from'], 'pagination() offsets the last page');
+$runner->same(25, $last['to'], 'pagination() clamps the last page to the total');
+
+$runner->same(3, pagination(25, 10, 99)['page'], 'pagination() clamps a page beyond the end');
+$runner->same(1, pagination(25, 10, -4)['page'], 'pagination() clamps a negative page');
+$runner->same(7, query_int('7'), 'query_int() reads a positive integer');
+$runner->same(3, query_int('0', 3), 'query_int() falls back for zero');
+$runner->same(1, query_int('abc'), 'query_int() falls back for non-numeric input');

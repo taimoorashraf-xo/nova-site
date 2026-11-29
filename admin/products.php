@@ -128,7 +128,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
-$products = $db->query("SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id DESC")->fetchAll();
+// ---------- filtered, paginated product list ----------
+$q = trim((string) ($_GET['q'] ?? ''));
+$catFilter = (int) ($_GET['category'] ?? 0);
+$stockFilter = (string) ($_GET['stock'] ?? '');
+if (!in_array($stockFilter, ['low', 'out'], true)) {
+    $stockFilter = '';
+}
+$pageRequest = query_int($_GET['page'] ?? 1);
+
+$where = [];
+$params = [];
+if ($q !== '') {
+    $where[] = '(p.name LIKE ? OR p.description LIKE ? OR c.name LIKE ?)';
+    $like = '%' . $q . '%';
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+}
+if ($catFilter > 0) {
+    $where[] = 'p.category_id = ?';
+    $params[] = $catFilter;
+}
+if ($stockFilter === 'low') {
+    $where[] = 'p.stock <= 3';
+} elseif ($stockFilter === 'out') {
+    $where[] = 'p.stock = 0';
+}
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+$countStmt = $db->prepare("SELECT COUNT(*) FROM products p LEFT JOIN categories c ON c.id = p.category_id" . $whereSql);
+$countStmt->execute($params);
+$pager = pagination((int) $countStmt->fetchColumn(), 20, $pageRequest);
+
+$listStmt = $db->prepare("
+    SELECT p.*, c.name AS category_name
+    FROM products p
+    LEFT JOIN categories c ON c.id = p.category_id
+    " . $whereSql . "
+    ORDER BY p.id DESC
+    LIMIT " . (int) $pager['per_page'] . " OFFSET " . (int) $pager['offset']);
+$listStmt->execute($params);
+$products = $listStmt->fetchAll();
 $editId = (int) ($_GET['edit'] ?? 0);
 $editing = null;
 if ($editId > 0) {
@@ -205,6 +246,29 @@ require __DIR__ . '/partials/header.php';
   <div class="full"><button class="btn" type="submit"><?= $form['id'] ? 'Save changes' : 'Add product' ?></button></div>
 </form>
 
+<form method="get" class="filters">
+  <label class="grow">Search
+      <input name="q" value="<?= e($q) ?>" placeholder="Name, description or category">
+    </label>
+    <label>Category
+      <select name="category">
+        <option value="">All categories</option>
+        <?php foreach ($categories as $c): ?>
+          <option value="<?= (int) $c['id'] ?>" <?= $catFilter === (int) $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>Stock
+      <select name="stock">
+        <option value="">Any stock</option>
+        <option value="low" <?= $stockFilter === 'low' ? 'selected' : '' ?>>Low (3 or fewer)</option>
+        <option value="out" <?= $stockFilter === 'out' ? 'selected' : '' ?>>Out of stock</option>
+      </select>
+    </label>
+    <button class="btn btn-sm" type="submit">Filter</button>
+    <?php if ($q !== '' || $catFilter > 0 || $stockFilter !== ''): ?><a href="products.php" style="font-size:13px">Clear</a><?php endif; ?>
+  </form>
+
 <div class="table-wrap">
   <table>
     <thead>
@@ -212,7 +276,7 @@ require __DIR__ . '/partials/header.php';
     </thead>
     <tbody>
       <?php if (!$products): ?>
-        <tr class="empty-row"><td colspan="5">No products yet. Add your first product above.</td></tr>
+        <tr class="empty-row"><td colspan="5"><?= ($q !== '' || $catFilter > 0 || $stockFilter !== '') ? 'No products match those filters.' : 'No products yet. Add your first product above.' ?></td></tr>
       <?php endif; ?>
       <?php foreach ($products as $p): ?>
         <tr>
@@ -252,5 +316,7 @@ require __DIR__ . '/partials/header.php';
     </tbody>
   </table>
 </div>
+
+<?php require __DIR__ . '/partials/pagination.php'; ?>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>
