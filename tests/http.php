@@ -422,6 +422,79 @@ $r = $admin->post('/admin/categories.php', [
 ]);
 $runner->contains($r['body'], 'still has', 'category with products cannot be deleted');
 
+// ---------- product image uploads ----------
+$pngPath = TEST_RUN_DIR . '/upload.png';
+file_put_contents($pngPath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Photo Product',
+    'description' => 'Has a picture.',
+    'price' => '500',
+    'stock' => '3',
+    'category_id' => '',
+    'image' => new CURLFile($pngPath, 'image/png', 'photo.png'),
+], false);
+$runner->same(302, $r['status'], 'admin can create a product with an image');
+
+$r = $admin->get('/admin/products.php');
+$runner->contains($r['body'], 'Photo Product', 'image product appears in the admin list');
+$runner->check(preg_match('/products\.php\?edit=(\d+)/', $r['body'], $m) === 1, 'image product has an edit link');
+$photoId = (int) ($m[1] ?? 0);
+
+$r = $admin->get('/product.php?id=' . $photoId);
+$runner->check(
+    preg_match('#src="(uploads/products/[a-f0-9]{32}\.png)"#', $r['body'], $m) === 1,
+    'storefront renders the uploaded image'
+);
+$photoPath = TEST_ROOT . '/' . ($m[1] ?? '');
+$runner->check(($m[1] ?? '') !== '' && is_file($photoPath), 'uploaded image exists on disk');
+
+$before = count(glob(TEST_ROOT . '/uploads/products/*'));
+$badPath = TEST_RUN_DIR . '/evil.png';
+file_put_contents($badPath, "<?php echo 'nope';");
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Bad Upload',
+    'description' => '',
+    'price' => '1',
+    'stock' => '1',
+    'category_id' => '',
+    'image' => new CURLFile($badPath, 'image/png', 'evil.png'),
+]);
+$runner->contains($r['body'], 'Please upload a JPEG, PNG or WebP image', 'disguised PHP upload is refused');
+$runner->same($before, count(glob(TEST_ROOT . '/uploads/products/*')), 'refused upload writes no file');
+
+$r = $admin->get('/admin/products.php?edit=' . $photoId);
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => (string) $photoId,
+    'name' => 'Photo Product',
+    'description' => 'Has a picture.',
+    'price' => '500',
+    'stock' => '3',
+    'category_id' => '',
+    'remove_image' => '1',
+], false);
+$runner->same(302, $r['status'], 'admin can remove the image');
+$r = $admin->get('/product.php?id=' . $photoId);
+$runner->missing($r['body'], 'uploads/products/', 'removed image is no longer rendered');
+$runner->check(!is_file($photoPath), 'removed image file is deleted');
+
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$admin->post('/admin/products.php', ['csrf_token' => $csrf, 'action' => 'delete', 'id' => (string) $photoId], false);
+
 // ---------- admin orders and stock restore ----------
 $r = $admin->get('/admin/orders.php');
 $runner->contains($r['body'], TEST_CUSTOMER_EMAIL, 'admin order view shows the customer');

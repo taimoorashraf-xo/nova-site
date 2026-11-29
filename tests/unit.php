@@ -99,3 +99,63 @@ unset($_SESSION['cart']);
 $hash = password_hash('TestPassword123', PASSWORD_DEFAULT);
 $runner->check(password_verify('TestPassword123', $hash), 'password hashing round-trips');
 $runner->check(!password_verify('wrong', $hash), 'password verification rejects a wrong password');
+
+// ---------- schema migration on a database with existing rows ----------
+$legacyPath = TEST_RUN_DIR . '/legacy.sqlite';
+$legacy = new PDO('sqlite:' . $legacyPath);
+$legacy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$legacy->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$legacy->exec('CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, price REAL NOT NULL)');
+$legacy->exec("INSERT INTO products (name, price) VALUES ('Legacy Product', 1234.5)");
+
+migrate_schema($legacy);
+
+$columns = array_column($legacy->query('PRAGMA table_info(products)')->fetchAll(), 'name');
+$runner->check(in_array('image', $columns, true), 'migration adds the product image column');
+$runner->same(1, (int) $legacy->query('SELECT COUNT(*) FROM products')->fetchColumn(), 'migration keeps existing rows');
+$runner->same('Legacy Product', (string) $legacy->query('SELECT name FROM products')->fetchColumn(), 'migration keeps existing data');
+$runner->same(1, (int) $legacy->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn(), 'migration is recorded once');
+
+migrate_schema($legacy);
+$runner->same(1, (int) $legacy->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn(), 'migration is not applied twice');
+$runner->same(1, (int) $legacy->query('SELECT COUNT(*) FROM products')->fetchColumn(), 'second migration run keeps existing rows');
+$legacy = null;
+
+// ---------- product image validation ----------
+$pngPath = TEST_RUN_DIR . '/pixel.png';
+file_put_contents($pngPath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+$runner->same('png', product_image_extension([
+    'error' => UPLOAD_ERR_OK,
+    'size' => filesize($pngPath),
+    'tmp_name' => $pngPath,
+    'name' => 'pixel.png',
+]), 'valid PNG upload is accepted');
+
+$badPath = TEST_RUN_DIR . '/evil.png';
+file_put_contents($badPath, "<?php echo 'not an image';");
+try {
+    product_image_extension(['error' => UPLOAD_ERR_OK, 'size' => filesize($badPath), 'tmp_name' => $badPath, 'name' => 'evil.png']);
+    $runner->check(false, 'disguised PHP file is rejected as an image');
+} catch (UserFacingException $ex) {
+    $runner->contains($ex->getMessage(), 'JPEG, PNG or WebP', 'disguised PHP file is rejected as an image');
+}
+
+try {
+    product_image_extension(['error' => UPLOAD_ERR_OK, 'size' => filesize($pngPath), 'tmp_name' => $pngPath, 'name' => 'pixel.png'], 10);
+    $runner->check(false, 'oversized image is rejected');
+} catch (UserFacingException $ex) {
+    $runner->contains($ex->getMessage(), '2 MB', 'oversized image is rejected');
+}
+
+try {
+    product_image_extension(['error' => UPLOAD_ERR_NO_FILE, 'size' => 0, 'tmp_name' => '', 'name' => '']);
+    $runner->check(false, 'missing upload is rejected');
+} catch (UserFacingException $ex) {
+    $runner->contains($ex->getMessage(), 'could not be uploaded', 'missing upload is rejected');
+}
+
+$runner->same(null, product_image_path('../data/shop.sqlite'), 'product_image_path() rejects path traversal');
+$runner->same(null, product_image_path('uploads/products/' . str_repeat('a', 32) . '.png'), 'product_image_path() ignores missing files');
+$runner->same(null, product_image_path(null), 'product_image_path() handles an empty value');
+delete_product_image('../../etc/passwd');
+$runner->check(true, 'delete_product_image() ignores paths outside uploads');

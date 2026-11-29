@@ -8,7 +8,9 @@ $uri = is_string($uri) ? rawurldecode($uri) : '/';
 
 $blocked = preg_match('#(^|/)\.git(/|$)#i', $uri)
     || preg_match('#^/(data|inc)(/|$)#i', $uri)
-    || preg_match('#\.(sqlite3?|db|log)(-(journal|wal|shm))?$#i', $uri);
+    || preg_match('#\.(sqlite3?|db|log)(-(journal|wal|shm))?$#i', $uri)
+    // Uploaded files are images only; never execute code from uploads/.
+    || (preg_match('#^/uploads(/|$)#i', $uri) && preg_match('#\.(php|phtml|phar|cgi|pl|py|sh)$#i', $uri));
 
 if ($blocked) {
     http_response_code(404);

@@ -296,3 +296,88 @@ function cart_notices(PDO $db): array {
 
     return $notices;
 }
+
+// ---------- Product images ----------
+/**
+ * Validate one entry from $_FILES for a product image.
+ * Returns the extension to store (jpg, png or webp) and throws
+ * UserFacingException with a safe message for anything else.
+ */
+function product_image_extension(array $file, int $maxBytes = 2097152): string {
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        throw new UserFacingException('The image is larger than the 2 MB limit.');
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        throw new UserFacingException('The image could not be uploaded. Please try again.');
+    }
+
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    if ($tmp === '' || !is_file($tmp)) {
+        throw new UserFacingException('The image could not be uploaded. Please try again.');
+    }
+
+    $size = (int) @filesize($tmp);
+    if ($size < 1) {
+        throw new UserFacingException('The image file is empty.');
+    }
+    if ($size > $maxBytes) {
+        throw new UserFacingException('The image is larger than the 2 MB limit.');
+    }
+
+    $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $info = @getimagesize($tmp);
+    if (!is_array($info) || empty($info['mime']) || !isset($types[$info['mime']])) {
+        throw new UserFacingException('Please upload a JPEG, PNG or WebP image.');
+    }
+
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $detected = (string) $finfo->file($tmp);
+        if (!isset($types[$detected])) {
+            throw new UserFacingException('Please upload a JPEG, PNG or WebP image.');
+        }
+        return $types[$detected];
+    }
+
+    return $types[$info['mime']];
+}
+
+/** Move a validated upload into uploads/products and return its relative path. */
+function store_product_image(array $file): string {
+    $extension = product_image_extension($file);
+    $relative = 'uploads/products';
+    $directory = __DIR__ . '/../' . $relative;
+
+    if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+        throw new UserFacingException('The image folder is not available.');
+    }
+
+    $name = bin2hex(random_bytes(16)) . '.' . $extension;
+    if (!move_uploaded_file((string) $file['tmp_name'], $directory . '/' . $name)) {
+        throw new UserFacingException('The image could not be saved. Please try again.');
+    }
+
+    return $relative . '/' . $name;
+}
+
+/** Validate a stored image value and confirm the file still exists. */
+function product_image_path(?string $image): ?string {
+    $image = trim((string) $image);
+    if (!preg_match('#^uploads/products/[a-f0-9]{32}\.(jpg|png|webp)$#', $image)) {
+        return null;
+    }
+    return is_file(__DIR__ . '/../' . $image) ? $image : null;
+}
+
+/** Delete a stored product image; ignores anything outside uploads/products. */
+function delete_product_image(?string $image): void {
+    $image = trim((string) $image);
+    if (!preg_match('#^uploads/products/[a-f0-9]{32}\.(jpg|png|webp)$#', $image)) {
+        return;
+    }
+    $path = __DIR__ . '/../' . $image;
+    if (is_file($path)) {
+        @unlink($path);
+    }
+}

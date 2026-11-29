@@ -85,7 +85,14 @@ final class Http
             CURLOPT_CUSTOMREQUEST => $method,
         ];
         if ($fields !== null) {
-            $options[CURLOPT_POSTFIELDS] = http_build_query($fields);
+            $multipart = false;
+            foreach ($fields as $value) {
+                if ($value instanceof CURLFile) {
+                    $multipart = true;
+                    break;
+                }
+            }
+            $options[CURLOPT_POSTFIELDS] = $multipart ? $fields : http_build_query($fields);
         }
         curl_setopt_array($ch, $options);
 

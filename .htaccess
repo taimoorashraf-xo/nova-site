@@ -11,6 +11,9 @@ Options -Indexes
   RewriteRule (^|/)\.git(/|$) - [R=404,L]
   RewriteRule ^(data|inc)(/|$) - [R=404,L]
 
+  # Never execute code from the uploads directory.
+  RewriteRule ^uploads/.*\.(php|phtml|phar|cgi|pl|py|sh)$ - [R=404,L,NC]
+
   # Block SQLite databases, journals and logs anywhere in the tree.
   RewriteRule \.(sqlite3?|db|log)(-(journal|wal|shm))?$ - [R=404,L,NC]
 </IfModule>

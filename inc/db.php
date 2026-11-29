@@ -49,6 +49,7 @@ function get_db() {
             letter TEXT NOT NULL DEFAULT 'N',
             tone INTEGER NOT NULL DEFAULT 1,
             stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+            image TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )");
 
@@ -96,6 +97,9 @@ function get_db() {
         $conn->exec("CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id)");
         $conn->exec("CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id)");
         $conn->exec("CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id)");
+
+        // Additive schema changes for databases created by older releases.
+        migrate_schema($conn);
 
         if ($fresh) {
             seed_db($conn);
@@ -147,5 +151,66 @@ function seed_db(PDO $db) {
     } catch (Throwable $e) {
         $db->exec('ROLLBACK');
         throw $e;
+    }
+}
+
+/**
+ * Incremental, additive schema migrations.
+ *
+ * Every version runs at most once and is recorded in schema_migrations.
+ * Migrations must be safe on a database that already holds production rows:
+ * they only add nullable columns, never rewrite or drop data, and each runs
+ * in its own transaction so a failure leaves the schema untouched.
+ */
+function migrate_schema(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS schema_migrations (
+        version INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL
+    )");
+
+    $applied = array_map('intval', $db->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN));
+
+    $migrations = [
+        1 => 'migrate_products_image',
+    ];
+
+    foreach ($migrations as $version => $function) {
+        if (in_array($version, $applied, true)) {
+            continue;
+        }
+        try {
+            $db->beginTransaction();
+            $function($db);
+            $db->prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)")
+                ->execute([$version, gmdate('Y-m-d H:i:s')]);
+            $db->commit();
+        } catch (Throwable $ex) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log('[NOVA] Migration ' . $version . ' failed: ' . $ex->getMessage());
+            throw $ex;
+        }
+    }
+}
+
+/** Version 1: optional product image path, relative to the project root. */
+function migrate_products_image(PDO $db): void {
+    foreach ($db->query("PRAGMA table_info(products)")->fetchAll() as $column) {
+        if (($column['name'] ?? '') === 'image') {
+            return;
+        }
+    }
+
+    try {
+        $db->exec("ALTER TABLE products ADD COLUMN image TEXT");
+    } catch (PDOException $ex) {
+        // A concurrent request may have added it between the check and here.
+        foreach ($db->query("PRAGMA table_info(products)")->fetchAll() as $column) {
+            if (($column['name'] ?? '') === 'image') {
+                return;
+            }
+        }
+        throw $ex;
     }
 }

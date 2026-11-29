@@ -18,6 +18,7 @@ if (!empty($p['category_id'])) {
     $catStmt->execute([(int) $p['category_id']]);
     $category = $catStmt->fetch() ?: null;
 }
+$detailImage = product_image_path($p['image'] ?? null);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
@@ -40,7 +41,13 @@ require __DIR__ . '/partials/header.php';
 
 <section class="section">
   <div class="container detail-grid">
-    <div class="detail-image tone-<?= (int) $p['tone'] ?>"><span class="letter"><?= e($p['letter']) ?></span></div>
+    <div class="detail-image tone-<?= (int) $p['tone'] ?>">
+      <?php if ($detailImage): ?>
+        <img src="<?= e($detailImage) ?>" alt="<?= e($p['name']) ?>">
+      <?php else: ?>
+        <span class="letter"><?= e($p['letter']) ?></span>
+      <?php endif; ?>
+    </div>
     <div class="detail-info">
       <h1><?= e($p['name']) ?></h1>
       <?php if ($category): ?>

@@ -26,3 +26,6 @@
 .chip-row a:hover{border-color:#111;color:#111}
 .chip-row a.active{background:#111;border-color:#111;color:#fff}
 
+/* Uploaded product images fill the existing image frames. */
+.product-image img,.detail-image img{width:100%;height:100%;object-fit:cover;display:block}
+

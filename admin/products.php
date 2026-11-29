@@ -50,21 +50,63 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
             $letter = first_letter($name);
 
+            $existing = null;
             if ($id > 0) {
-                $stmt = $db->prepare("UPDATE products SET name=?, description=?, price=?, stock=?, category_id=?, letter=? WHERE id=?");
-                $stmt->execute([$name, $desc, $price, $stock, $catId, $letter, $id]);
-                set_flash('Product updated.');
-            } else {
-                $tone = random_int(1, 8);
-                $stmt = $db->prepare("INSERT INTO products (name, description, price, stock, category_id, letter, tone) VALUES (?,?,?,?,?,?,?)");
-                $stmt->execute([$name, $desc, $price, $stock, $catId, $letter, $tone]);
-                set_flash('Product added.');
+                $find = $db->prepare("SELECT * FROM products WHERE id = ?");
+                $find->execute([$id]);
+                $existing = $find->fetch() ?: null;
+                if (!$existing) {
+                    throw new UserFacingException('That product no longer exists.');
+                }
+            }
+
+            // Validate and store a new upload before touching the database.
+            $upload = $_FILES['image'] ?? null;
+            $storedImage = null;
+            if (is_array($upload) && (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $storedImage = store_product_image($upload);
+            }
+
+            $image = $existing['image'] ?? null;
+            if ($storedImage !== null) {
+                $image = $storedImage;
+            } elseif (!empty($_POST['remove_image'])) {
+                $image = null;
+            }
+
+            try {
+                if ($id > 0) {
+                    $stmt = $db->prepare("UPDATE products SET name=?, description=?, price=?, stock=?, category_id=?, letter=?, image=? WHERE id=?");
+                    $stmt->execute([$name, $desc, $price, $stock, $catId, $letter, $image, $id]);
+                    set_flash('Product updated.');
+                } else {
+                    $tone = random_int(1, 8);
+                    $stmt = $db->prepare("INSERT INTO products (name, description, price, stock, category_id, letter, tone, image) VALUES (?,?,?,?,?,?,?,?)");
+                    $stmt->execute([$name, $desc, $price, $stock, $catId, $letter, $tone, $image]);
+                    set_flash('Product added.');
+                }
+            } catch (Throwable $ex) {
+                // Never leave an orphan file behind when the row was not saved.
+                if ($storedImage !== null) {
+                    delete_product_image($storedImage);
+                }
+                throw $ex;
+            }
+
+            if ($existing && !empty($existing['image']) && $existing['image'] !== $image) {
+                delete_product_image($existing['image']);
             }
             redirect('products.php');
         } elseif ($action === 'delete') {
             $id = (int) ($_POST['id'] ?? 0);
             if ($id > 0) {
+                $find = $db->prepare("SELECT image FROM products WHERE id = ?");
+                $find->execute([$id]);
+                $image = $find->fetchColumn();
                 $db->prepare("DELETE FROM products WHERE id = ?")->execute([$id]);
+                if (is_string($image)) {
+                    delete_product_image($image);
+                }
                 set_flash('Product deleted.');
             }
             redirect('products.php');
@@ -115,13 +157,16 @@ if ($error !== '' && ($_POST['action'] ?? '') === 'save') {
     ];
 }
 
+// The image shown in the form is whatever the database currently holds.
+$form['image'] = $editing['image'] ?? null;
+
 require __DIR__ . '/partials/header.php';
 ?>
 
 <div class="page-head"><div><p class="eyebrow">CATALOG</p><h1>Products</h1></div></div>
 
 <h3><?= $form['id'] ? 'Edit product' : 'Add product' ?></h3>
-<form method="post" class="form-grid" style="max-width:800px;margin-bottom:30px">
+<form method="post" enctype="multipart/form-data" class="form-grid" style="max-width:800px;margin-bottom:30px">
   <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
   <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
@@ -145,6 +190,18 @@ require __DIR__ . '/partials/header.php';
   <label class="field full">Description
     <input name="description" value="<?= e($form['description']) ?>" maxlength="2000">
   </label>
+  <?php $currentImage = product_image_path($form['image'] ?? null); ?>
+  <?php if ($currentImage): ?>
+    <div class="full">
+      <div class="img-preview">
+        <span class="thumb"><img src="../<?= e($currentImage) ?>" alt="Current product image"></span>
+        <label class="check-row"><input type="checkbox" name="remove_image" value="1"> Remove this image</label>
+      </div>
+    </div>
+  <?php endif; ?>
+  <label class="field full">Image (JPEG, PNG or WebP, max 2 MB)
+    <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+  </label>
   <div class="full"><button class="btn" type="submit"><?= $form['id'] ? 'Save changes' : 'Add product' ?></button></div>
 </form>
 
@@ -159,7 +216,13 @@ require __DIR__ . '/partials/header.php';
       <?php endif; ?>
       <?php foreach ($products as $p): ?>
         <tr>
-          <td><?= e($p['name']) ?></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px">
+              <?php $thumb = product_image_path($p['image'] ?? null); ?>
+              <?php if ($thumb): ?><span class="thumb"><img src="../<?= e($thumb) ?>" alt=""></span><?php endif; ?>
+              <span><?= e($p['name']) ?></span>
+            </div>
+          </td>
           <td><?= e($p['category_name'] ?? '—') ?></td>
           <td class="num"><?= money($p['price']) ?></td>
           <td>
