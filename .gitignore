@@ -12,6 +12,9 @@
 # Local database backups created during maintenance (never commit).
 /.backups/
 
+# Locally assembled deployment packages (contain a demo database).
+/dist/
+
 # Uploaded product images are runtime data; keep the folder, drop the files.
 /uploads/products/*
 !/uploads/products/.gitkeep

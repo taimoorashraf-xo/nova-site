@@ -91,6 +91,11 @@ removing an image deletes the old file. `.htaccess` and `router.php` refuse to
 execute anything in `uploads/`. The storefront keeps its letter-tile design for
 products without an image.
 
+The demo catalog's curated photography lives in `assets/products/` (tracked in
+git, see [IMAGE-CREDITS.md](IMAGE-CREDITS.md)); administrator uploads go to
+`uploads/products/` and are runtime data. Both folders are validated by
+`product_image_path()` before being rendered or deleted.
+
 Make `uploads/products/` writable by PHP on the server.
 
 ## Database
@@ -142,6 +147,10 @@ service is agreed:
 - **Login rate limiting** — worth adding together with a hosting/WAF decision.
 
 ## Deploying
+
+Free shared hosting (InfinityFree) has its own step-by-step guide with the
+capability audit, verification checklist and troubleshooting table:
+[DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Apache
 
@@ -204,6 +213,9 @@ The parent directory is created with restrictive permissions if missing.
 Each simulated visitor has its own cookie jar. The suites write only under
 `.backups/tests/`, plus one temporary image under `uploads/products/` that the
 upload test removes again, and they use throwaway databases.
+
+The suites live in `tests/` in the repository and are not included in the
+deployment package.
 
 ## Switching to MySQL
 

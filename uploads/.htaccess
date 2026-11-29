@@ -1,22 +1,9 @@
-# Uploaded product images only.
-# Nothing in this directory may be executed, whatever the host's PHP setup is.
-Options -Indexes -ExecCGI
+# Uploaded images only. Nothing here may ever be executed.
+# Rewrite rules are used instead of authz directives because the free host
+# restricts several .htaccess directives; mod_rewrite is explicitly supported.
+Options -Indexes
 
-<IfModule mod_authz_core.c>
-  <FilesMatch "\.(php|phtml|phar|php[0-9]|pl|py|cgi|sh|shtml|htaccess)$">
-    Require all denied
-  </FilesMatch>
-</IfModule>
-<IfModule !mod_authz_core.c>
-  <FilesMatch "\.(php|phtml|phar|php[0-9]|pl|py|cgi|sh|shtml|htaccess)$">
-    Order allow,deny
-    Deny from all
-  </FilesMatch>
-</IfModule>
-
-<IfModule mod_php.c>
-  php_flag engine off
-</IfModule>
-<IfModule mod_php7.c>
-  php_flag engine off
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule \.(php|phtml|phar|php[0-9]|pl|py|cgi|sh|shtml)$ - [R=404,L,NC]
 </IfModule>
