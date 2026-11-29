@@ -1,7 +1,55 @@
 <?php
 
 function e($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
-function money($n) { return 'Rs ' . number_format((float) $n); }
+
+/**
+ * Currency formatting that keeps paisa when a value actually has them.
+ * Whole amounts stay "Rs 6,500" so the storefront design is unchanged.
+ */
+function money($n) {
+    $value = round((float) $n, 2);
+    $decimals = (floor($value) == $value) ? 0 : 2;
+    return 'Rs ' . number_format($value, $decimals);
+}
+
+/** Round a line total once, so displayed and stored totals agree. */
+function line_total($price, int $quantity): float {
+    return round((float) $price * $quantity, 2);
+}
+
+/** Store timestamps are UTC; visitors and administrators read local time. */
+function app_timezone(): DateTimeZone {
+    static $timezone;
+    if (!$timezone) {
+        $name = getenv('NOVA_TIMEZONE');
+        if (!is_string($name) || trim($name) === '') {
+            $name = 'Asia/Karachi';
+        }
+        try {
+            $timezone = new DateTimeZone($name);
+        } catch (Throwable $ex) {
+            $timezone = new DateTimeZone('Asia/Karachi');
+        }
+    }
+    return $timezone;
+}
+
+/**
+ * Render a database timestamp (stored in UTC) in the configured local zone.
+ * Unparseable values are returned untouched instead of being lost.
+ */
+function format_datetime(?string $utc, string $format = 'j M Y, g:i A'): string {
+    if ($utc === null || trim($utc) === '') {
+        return '—';
+    }
+    try {
+        $date = new DateTimeImmutable($utc, new DateTimeZone('UTC'));
+    } catch (Throwable $ex) {
+        return $utc;
+    }
+    return $date->setTimezone(app_timezone())->format($format);
+}
+
 function redirect($url) { header("Location: $url"); exit; }
 
 // Thrown for validation/business errors whose message is safe to show to users.
@@ -122,7 +170,7 @@ function cart_items(PDO $db) {
     foreach ($products as $p) {
         $qty = min((int) $_SESSION['cart'][$p['id']], (int) $p['stock']);
         if ($qty < 1) continue;
-        $items[] = ['product' => $p, 'qty' => $qty, 'subtotal' => $qty * $p['price']];
+        $items[] = ['product' => $p, 'qty' => $qty, 'subtotal' => line_total($p['price'], $qty)];
     }
     return $items;
 }

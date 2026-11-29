@@ -7,6 +7,8 @@ declare(strict_types=1);
 require_once TEST_ROOT . '/inc/functions.php';
 require_once TEST_ROOT . '/inc/db.php';
 
+putenv('NOVA_TIMEZONE=Asia/Karachi');
+
 $db = get_db();
 
 // ---------- escaping and formatting ----------
@@ -15,6 +17,19 @@ $runner->same('', e(null), 'e() renders null as an empty string');
 $runner->same('Rs 6,500', money(6500), 'money() formats a whole amount');
 $runner->same('Rs 0', money(0), 'money() formats zero');
 $runner->same('Rs 12,345', money(12345), 'money() groups thousands');
+$runner->same('Rs 1,234.50', money(1234.5), 'money() keeps one decimal as paisa');
+$runner->same('Rs 1,999.99', money(1999.99), 'money() keeps two decimals');
+$runner->same('Rs 0.50', money(0.5), 'money() formats sub-rupee amounts');
+$runner->same('Rs 1,234.57', money(1234.567), 'money() rounds to two decimals');
+
+$runner->same(2469.0, line_total(1234.5, 2), 'line_total() multiplies and rounds');
+$runner->same(0.3, line_total(0.1, 3), 'line_total() avoids float drift');
+
+$runner->same('29 Nov 2026, 4:12 PM', format_datetime('2026-11-29 11:12:09'), 'format_datetime() converts UTC to Pakistan time');
+$runner->same('29 Nov 2026', format_datetime('2026-11-29 10:00:00', 'j M Y'), 'format_datetime() accepts a custom format');
+$runner->same('—', format_datetime(null), 'format_datetime() renders a missing value');
+$runner->same('—', format_datetime(''), 'format_datetime() renders an empty value');
+$runner->same('not a date', format_datetime('not a date'), 'format_datetime() falls back for invalid input');
 
 $runner->same(3, text_length('abc'), 'text_length() counts ASCII');
 $runner->same(1, text_length('é'), 'text_length() counts multibyte characters');

@@ -99,6 +99,7 @@ require __DIR__ . '/unit.php';
 echo 'server log: ' . $log . PHP_EOL;
 $unitOk = $runner->summary('unit');
 
+$runner = new Runner();
 require __DIR__ . '/http.php';
 $httpOk = $runner->summary('http');
 

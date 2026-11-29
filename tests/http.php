@@ -213,6 +213,7 @@ $runner->same(302, $r['status'], 'admin can create a product');
 
 $r = $admin->get('/admin/products.php');
 $runner->contains($r['body'], 'Audit Widget', 'created product appears in the admin list');
+$runner->contains($r['body'], 'Rs 1,234.50', 'fractional prices keep their paisa in admin');
 $runner->check(preg_match('/products\.php\?edit=(\d+)/', $r['body'], $m) === 1, 'admin list exposes an edit link');
 $productId = (int) ($m[1] ?? 0);
 

@@ -15,7 +15,7 @@ if (!$customer) {
 
 $items = cart_items($db);
 if (!$items) redirect('products.php');
-$total = cart_total($db);
+$total = round(cart_total($db), 2);
 $error = '';
 $allowedPayments = ['cod'];
 
@@ -54,7 +54,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
             $itemStmt = $db->prepare("INSERT INTO order_items (order_id, product_id, product_name, price, quantity) VALUES (?,?,?,?,?)");
             foreach ($items as $it) {
-                $itemStmt->execute([$orderId, $it['product']['id'], $it['product']['name'], $it['product']['price'], $it['qty']]);
+                $itemStmt->execute([$orderId, $it['product']['id'], $it['product']['name'], round((float) $it['product']['price'], 2), $it['qty']]);
             }
 
             $db->commit();

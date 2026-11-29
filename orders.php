@@ -31,7 +31,7 @@ require __DIR__ . '/partials/header.php';
           <span>Order #<?= (int) $o['id'] ?> &middot; <?= e(ucfirst($o['status'])) ?></span>
           <span><?= money($o['total']) ?></span>
         </div>
-        <p style="color:#888;font-size:13px;margin:4px 0 10px"><?= e($o['created_at']) ?></p>
+        <p style="color:#888;font-size:13px;margin:4px 0 10px"><?= e(format_datetime($o['created_at'])) ?></p>
         <ul style="margin:0;padding-left:18px;color:#555;font-size:14px">
           <?php foreach ($items as $it): ?>
             <li><?= e($it['product_name']) ?> &times; <?= (int) $it['quantity'] ?></li>

@@ -118,13 +118,13 @@ require __DIR__ . '/partials/header.php';
     $status = in_array($o['status'], $statuses, true) ? $o['status'] : 'pending';
     $items = $orderItems[(int) $o['id']] ?? [];
     $orderTotal = 0;
-    foreach ($items as $it) { $orderTotal += $it['price'] * $it['quantity']; }
+    foreach ($items as $it) { $orderTotal += line_total($it['price'], (int) $it['quantity']); }
   ?>
   <div class="card">
     <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
       <div>
         <h2 style="margin-bottom:4px">Order #<?= (int) $o['id'] ?></h2>
-        <p class="muted" style="margin:0;font-size:13px">Placed <?= e($o['created_at']) ?></p>
+        <p class="muted" style="margin:0;font-size:13px">Placed <?= e(format_datetime($o['created_at'])) ?></p>
       </div>
       <div style="text-align:right">
         <span class="badge status-<?= e($status) ?>"><?= e(ucfirst($status)) ?></span>
@@ -164,7 +164,7 @@ require __DIR__ . '/partials/header.php';
               <td><?= e($it['product_name']) ?></td>
               <td class="num"><?= (int) $it['quantity'] ?></td>
               <td class="num"><?= money($it['price']) ?></td>
-              <td class="num"><?= money($it['price'] * $it['quantity']) ?></td>
+              <td class="num"><?= money(line_total($it['price'], (int) $it['quantity'])) ?></td>
             </tr>
           <?php endforeach; ?>
         </tbody>
