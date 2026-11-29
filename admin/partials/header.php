@@ -22,7 +22,7 @@ $errorMsg = isset($error) ? (string) $error : '';
       <a href="customers.php" <?= ($active ?? '') === 'customers' ? 'class="active"' : '' ?>><span>05</span>Customers</a>
       <a href="profile.php" <?= ($active ?? '') === 'account' ? 'class="active"' : '' ?>><span>06</span>Account</a>
     </nav>
-    <div class="side-foot"><a class="btn" href="logout.php">Log out</a></div>
+    <div class="side-foot"><a class="btn" href="logout.php?token=<?= e(logout_token('admin')) ?>">Log out</a></div>
   </aside>
 
   <div class="main-col">

@@ -303,7 +303,7 @@ require __DIR__ . '/partials/header.php';
           <td>
             <div class="row-actions">
               <a href="products.php?edit=<?= (int) $p['id'] ?>">Edit</a>
-              <form method="post" onsubmit="return confirm('Delete this product?')">
+              <form method="post" data-confirm="Delete this product?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">

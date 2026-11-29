@@ -14,6 +14,15 @@ $r = $guest->get('/');
 $runner->same(200, $r['status'], 'home page responds');
 $runner->contains($r['body'], 'Featured pieces', 'home page lists featured products');
 
+// ---------- response hardening ----------
+$runner->same('nosniff', $r['headers']['x-content-type-options'] ?? '', 'nosniff header is sent');
+$runner->same('SAMEORIGIN', $r['headers']['x-frame-options'] ?? '', 'frame protection header is sent');
+$runner->contains($r['headers']['referrer-policy'] ?? '', 'strict-origin', 'referrer policy is sent');
+$runner->check(($r['headers']['content-security-policy'] ?? '') !== '', 'content security policy is sent');
+$sessionCookie = $r['headers']['set-cookie'] ?? '';
+$runner->check(stripos($sessionCookie, 'httponly') !== false, 'session cookie is HttpOnly');
+$runner->check(stripos($sessionCookie, 'samesite=lax') !== false, 'session cookie is SameSite=Lax');
+
 $r = $guest->get('/products.php');
 $runner->same(200, $r['status'], 'product listing responds');
 $runner->contains($r['body'], 'Orbit Hoodie', 'product listing shows products');
@@ -374,6 +383,8 @@ $runner->same(302, $r['status'], 'admin can create a product');
 $r = $admin->get('/admin/products.php');
 $runner->contains($r['body'], 'Audit Widget', 'created product appears in the admin list');
 $runner->contains($r['body'], 'Rs 1,234.50', 'fractional prices keep their paisa in admin');
+$runner->contains($r['body'], 'data-confirm="Delete this product?"', 'delete confirmation uses a data attribute');
+$runner->missing($r['body'], 'onsubmit=', 'no inline submit handler is used');
 $runner->check(preg_match('/products\.php\?edit=(\d+)/', $r['body'], $m) === 1, 'admin list exposes an edit link');
 $productId = (int) ($m[1] ?? 0);
 
@@ -628,13 +639,25 @@ foreach (['/data/shop.sqlite', '/inc/db.php', '/.git/config', '/nothing-here'] a
 $r = $bob->get('/orders.php');
 $runner->contains($r['body'], 'No orders yet', 'a customer only sees their own orders');
 
-// ---------- logout ----------
+// ---------- logout tokens ----------
 $r = $alice->get('/logout.php', false);
-$runner->same(302, $r['status'], 'logout redirects');
-$r = $alice->get('/orders.php', false);
-$runner->same(302, $r['status'], 'logout clears the customer session');
+$runner->same(400, $r['status'], 'logout without a token is refused');
+$r = $alice->get('/logout.php?token=deadbeef', false);
+$runner->same(400, $r['status'], 'logout with a wrong token is refused');
+$r = $alice->get('/orders.php');
+$runner->same(200, $r['status'], 'a refused logout keeps the customer session');
+$runner->check(preg_match('/logout\.php\?token=([a-f0-9]+)/', $r['body'], $m) === 1, 'customer logout link carries a token');
 
+$r = $alice->get('/logout.php?token=' . $m[1], false);
+$runner->same(302, $r['status'], 'logout with a valid token redirects');
+$r = $alice->get('/orders.php', false);
+$runner->same(302, $r['status'], 'valid logout clears the customer session');
+
+$r = $admin->get('/admin/dashboard.php');
+$runner->check(preg_match('/logout\.php\?token=([a-f0-9]+)/', $r['body'], $m) === 1, 'admin logout link carries a token');
 $r = $admin->get('/admin/logout.php', false);
-$runner->same(302, $r['status'], 'admin logout redirects');
+$runner->same(400, $r['status'], 'admin logout without a token is refused');
+$r = $admin->get('/admin/logout.php?token=' . $m[1], false);
+$runner->same(302, $r['status'], 'admin logout with a valid token redirects');
 $r = $admin->get('/admin/dashboard.php', false);
-$runner->same(302, $r['status'], 'admin logout clears the admin session');
+$runner->same(302, $r['status'], 'valid admin logout clears the admin session');

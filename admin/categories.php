@@ -115,7 +115,7 @@ require __DIR__ . '/partials/header.php';
           <td>
             <div class="row-actions">
               <a href="categories.php?edit=<?= (int) $c['id'] ?>">Edit</a>
-              <form method="post" onsubmit="return confirm('Delete this category?')">
+              <form method="post" data-confirm="Delete this category?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">

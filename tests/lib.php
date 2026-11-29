@@ -69,10 +69,11 @@ final class Http
         }
     }
 
-    /** @return array{status:int, body:string, location:string, url:string} */
+    /** @return array{status:int, body:string, location:string, url:string, headers:array<string,string>} */
     public function request(string $method, string $path, ?array $fields = null, bool $follow = true): array
     {
         $ch = curl_init($this->base . $path);
+        $headers = [];
         $options = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HEADER => false,
@@ -83,6 +84,14 @@ final class Http
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$headers): int {
+                $trimmed = trim($line);
+                if ($trimmed !== '' && str_contains($trimmed, ':')) {
+                    [$name, $value] = explode(':', $trimmed, 2);
+                    $headers[strtolower(trim($name))] = trim($value);
+                }
+                return strlen($line);
+            },
         ];
         if ($fields !== null) {
             $multipart = false;
@@ -110,16 +119,16 @@ final class Http
             }
         }
 
-        return ['status' => $status, 'body' => (string) $body, 'location' => $location, 'url' => $effective];
+        return ['status' => $status, 'body' => (string) $body, 'location' => $location, 'url' => $effective, 'headers' => $headers];
     }
 
-    /** @return array{status:int, body:string, location:string, url:string} */
+    /** @return array{status:int, body:string, location:string, url:string, headers:array<string,string>} */
     public function get(string $path, bool $follow = true): array
     {
         return $this->request('GET', $path, null, $follow);
     }
 
-    /** @return array{status:int, body:string, location:string, url:string} */
+    /** @return array{status:int, body:string, location:string, url:string, headers:array<string,string>} */
     public function post(string $path, array $fields = [], bool $follow = true): array
     {
         return $this->request('POST', $path, $fields, $follow);

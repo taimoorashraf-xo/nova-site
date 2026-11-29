@@ -106,7 +106,7 @@ function csrf_verify() {
             . '</style></head><body><div class="box"><h1>Request expired</h1>'
             . '<p>Your session expired or this form could not be verified. '
             . 'Please go back, refresh the page and try again.</p>'
-            . '<p><a href="javascript:history.back()">Go back</a></p></div></body></html>';
+            . '<p><a href="index.php">Return to the store</a></p></div></body></html>';
         exit;
     }
 }
@@ -115,6 +115,26 @@ function require_csrf() {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         csrf_verify();
     }
+}
+
+// ---------- Logout links ----------
+// Logging out changes state, so the link carries a per-session token that is
+// verified before the session is cleared. Separate scopes keep a customer
+// logout from invalidating an administrator's logout link in the same browser.
+function logout_token(string $scope = 'customer'): string {
+    $key = $scope === 'admin' ? 'admin_logout_token' : 'logout_token';
+    if (empty($_SESSION[$key]) || !is_string($_SESSION[$key])) {
+        $_SESSION[$key] = bin2hex(random_bytes(16));
+    }
+    return $_SESSION[$key];
+}
+
+function logout_token_valid(string $scope, $given): bool {
+    $key = $scope === 'admin' ? 'admin_logout_token' : 'logout_token';
+    $known = $_SESSION[$key] ?? '';
+    return is_string($given) && $given !== ''
+        && is_string($known) && $known !== ''
+        && hash_equals($known, $given);
 }
 
 // ---------- Flash messages ----------

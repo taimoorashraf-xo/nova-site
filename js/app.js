@@ -1,4 +1,15 @@
 (function () {
+  // Destructive forms opt into a confirmation with data-confirm, which keeps
+  // inline event handlers (and their CSP exemptions) out of the markup.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form || typeof form.getAttribute !== 'function') return;
+    var message = form.getAttribute('data-confirm');
+    if (message && !window.confirm(message)) {
+      event.preventDefault();
+    }
+  });
+
   var toggles = document.querySelectorAll('[data-nav-toggle]');
   if (!toggles.length) return;
 

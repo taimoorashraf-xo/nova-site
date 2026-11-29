@@ -13,6 +13,22 @@ if (!defined('NOVA_BOOTSTRAPPED')) {
     ini_set('log_errors', '1');
     error_reporting(E_ALL);
 
+    // Security headers for every response. Inline style attributes are used
+    // throughout the design, so style-src allows them; scripts are restricted
+    // to same-origin files and fonts to the stylesheet's Google Fonts hosts.
+    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        header(
+            "Content-Security-Policy: default-src 'self'; img-src 'self' data:; "
+            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            . "font-src 'self' https://fonts.gstatic.com; script-src 'self'; "
+            . "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        );
+    }
+
     // Last-resort handler: never expose SQL, paths or traces to visitors.
     set_exception_handler(function (Throwable $e) use ($novaDebug) {
         error_log('[NOVA] Uncaught ' . get_class($e) . ': ' . $e->getMessage()
