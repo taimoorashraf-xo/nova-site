@@ -1,0 +1,312 @@
+<?php
+// End-to-end HTTP suite: drives the real application through the built-in
+// server started by tests/run.php, using separate cookie jars per visitor.
+
+declare(strict_types=1);
+
+$guest = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-guest.txt');
+$alice = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-alice.txt');
+$bob = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-bob.txt');
+$admin = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-admin.txt');
+
+// ---------- storefront browsing ----------
+$r = $guest->get('/');
+$runner->same(200, $r['status'], 'home page responds');
+$runner->contains($r['body'], 'Featured pieces', 'home page lists featured products');
+
+$r = $guest->get('/products.php');
+$runner->same(200, $r['status'], 'product listing responds');
+$runner->contains($r['body'], 'Orbit Hoodie', 'product listing shows products');
+
+$r = $guest->get('/products.php?q=hoodie');
+$runner->contains($r['body'], 'Orbit Hoodie', 'search matches a product name');
+$runner->missing($r['body'], 'NOVA Cap', 'search excludes non-matching products');
+
+$r = $guest->get('/products.php?category=1');
+$runner->contains($r['body'], 'Orbit Hoodie', 'category filter keeps matching products');
+$runner->missing($r['body'], 'Signal Tee', 'category filter excludes other categories');
+
+$r = $guest->get('/product.php?id=1');
+$runner->same(200, $r['status'], 'product page responds');
+$runner->contains($r['body'], 'Rs 6,500', 'product page shows the price');
+$runner->contains($r['body'], 'Add to cart', 'product page offers add to cart');
+
+$r = $guest->get('/product.php?id=99999', false);
+$runner->same(302, $r['status'], 'unknown product redirects');
+
+// ---------- cart ----------
+$r = $guest->get('/product.php?id=1');
+$csrf = Http::csrf($r['body']);
+$runner->check($csrf !== '', 'product form carries a CSRF token');
+
+$r = $guest->post('/product.php?id=1', ['csrf_token' => $csrf, 'qty' => 2], false);
+$runner->same(302, $r['status'], 'adding to cart redirects');
+
+$r = $guest->get('/cart.php');
+$runner->contains($r['body'], 'Orbit Hoodie', 'cart shows the added product');
+$runner->contains($r['body'], 'Rs 13,000', 'cart total is quantity times price');
+
+$csrf = Http::csrf($r['body']);
+$guest->post('/cart.php', ['csrf_token' => $csrf, 'qty' => [1 => 1]]);
+$r = $guest->get('/cart.php');
+$runner->contains($r['body'], 'Rs 6,500', 'updating the quantity updates the total');
+
+$csrf = Http::csrf($r['body']);
+$guest->post('/cart.php', ['csrf_token' => $csrf, 'remove' => 1]);
+$r = $guest->get('/cart.php');
+$runner->contains($r['body'], 'Your cart is empty', 'removing the last item empties the cart');
+
+$r = $guest->get('/checkout.php', false);
+$runner->same(302, $r['status'], 'guest checkout redirects');
+$runner->contains($r['location'], 'login.php', 'guest checkout redirects to login');
+
+// ---------- registration ----------
+$r = $alice->get('/signup.php');
+$csrf = Http::csrf($r['body']);
+$r = $alice->post('/signup.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Alice Tester',
+    'email' => TEST_CUSTOMER_EMAIL,
+    'password' => TEST_CUSTOMER_PASSWORD,
+    'password_confirm' => TEST_CUSTOMER_PASSWORD,
+], false);
+$runner->same(302, $r['status'], 'valid signup redirects');
+
+$r = $alice->get('/');
+$runner->contains($r['body'], 'Logout', 'signed-in visitor sees a logout link');
+
+$r = $alice->get('/signup.php', false);
+$runner->same(302, $r['status'], 'signed-in visitor is redirected away from signup');
+
+// duplicate and weak-password validation
+$r = $bob->get('/signup.php');
+$csrf = Http::csrf($r['body']);
+$r = $bob->post('/signup.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Bob Tester',
+    'email' => TEST_CUSTOMER_EMAIL,
+    'password' => 'anotherpassword',
+    'password_confirm' => 'anotherpassword',
+]);
+$runner->contains($r['body'], 'already exists', 'duplicate email is rejected');
+
+$r = $bob->get('/signup.php');
+$csrf = Http::csrf($r['body']);
+$r = $bob->post('/signup.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Bob Tester',
+    'email' => 'short@example.test',
+    'password' => 'short',
+    'password_confirm' => 'short',
+]);
+$runner->contains($r['body'], 'at least 8', 'short password is rejected');
+
+$r = $bob->get('/signup.php');
+$csrf = Http::csrf($r['body']);
+$r = $bob->post('/signup.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Bob Tester',
+    'email' => TEST_CUSTOMER2_EMAIL,
+    'password' => TEST_CUSTOMER_PASSWORD,
+    'password_confirm' => TEST_CUSTOMER_PASSWORD,
+], false);
+$runner->same(302, $r['status'], 'second customer can register');
+
+// ---------- checkout ----------
+$r = $alice->get('/product.php?id=1');
+$csrf = Http::csrf($r['body']);
+$alice->post('/product.php?id=1', ['csrf_token' => $csrf, 'qty' => 1]);
+
+$r = $alice->get('/checkout.php');
+$runner->same(200, $r['status'], 'checkout page responds for a signed-in customer');
+$runner->contains($r['body'], 'Cash on delivery', 'checkout keeps the COD payment option');
+$csrf = Http::csrf($r['body']);
+
+$r = $alice->post('/checkout.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Alice Tester',
+    'address' => '12 Audit Lane',
+    'city' => 'Lahore',
+    'phone' => '03001234567',
+    'payment' => 'cod',
+], false);
+$runner->same(302, $r['status'], 'placing an order redirects');
+$runner->contains($r['location'], 'orders.php', 'order redirects to order history');
+
+$r = $alice->get('/orders.php');
+$runner->contains($r['body'], 'Order #', 'order history lists the new order');
+
+$r = $alice->get('/orders.php?placed=1');
+$runner->contains($r['body'], 'Order placed', 'order history confirms the order');
+
+$r = $alice->get('/product.php?id=1');
+$runner->contains($r['body'], '11 in stock', 'checkout deducted stock');
+
+// customers cannot read admin pages
+$r = $alice->get('/admin/dashboard.php', false);
+$runner->same(302, $r['status'], 'customer is refused the admin dashboard');
+
+// ---------- admin setup ----------
+$r = $guest->get('/admin/login.php', false);
+$runner->same(302, $r['status'], 'admin login redirects while no administrator exists');
+$runner->contains($r['location'], 'setup.php', 'admin login points to first-run setup');
+
+$r = $admin->get('/admin/setup.php');
+$runner->same(200, $r['status'], 'first-run setup page responds');
+$runner->contains($r['body'], 'Create administrator', 'setup page renders the form');
+$csrf = Http::csrf($r['body']);
+
+$r = $admin->post('/admin/setup.php', [
+    'csrf_token' => $csrf,
+    'name' => 'Test Admin',
+    'email' => TEST_ADMIN_EMAIL,
+    'password' => TEST_ADMIN_PASSWORD,
+    'password_confirm' => TEST_ADMIN_PASSWORD,
+], false);
+$runner->same(302, $r['status'], 'creating the administrator redirects');
+$runner->contains($r['location'], 'dashboard.php', 'setup redirects to the dashboard');
+
+$r = $admin->get('/admin/dashboard.php');
+$runner->same(200, $r['status'], 'dashboard responds after setup');
+$runner->contains($r['body'], 'Total sales', 'dashboard shows sales totals');
+$runner->contains($r['body'], 'Recent orders', 'dashboard lists recent orders');
+
+$r = $guest->get('/admin/setup.php', false);
+$runner->same(302, $r['status'], 'setup is disabled once an administrator exists');
+
+// ---------- admin login ----------
+$adminLogin = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-admin-login.txt');
+$r = $adminLogin->get('/admin/login.php');
+$runner->same(200, $r['status'], 'admin login page responds once an administrator exists');
+$csrf = Http::csrf($r['body']);
+$r = $adminLogin->post('/admin/login.php', [
+    'csrf_token' => $csrf,
+    'email' => TEST_ADMIN_EMAIL,
+    'password' => 'wrong-password',
+]);
+$runner->contains($r['body'], 'Wrong email or password', 'admin login rejects a wrong password');
+
+$r = $adminLogin->get('/admin/login.php');
+$csrf = Http::csrf($r['body']);
+$r = $adminLogin->post('/admin/login.php', [
+    'csrf_token' => $csrf,
+    'email' => TEST_ADMIN_EMAIL,
+    'password' => TEST_ADMIN_PASSWORD,
+], false);
+$runner->same(302, $r['status'], 'admin login accepts the right password');
+$runner->contains($r['location'], 'dashboard.php', 'admin login redirects to the dashboard');
+
+// ---------- admin catalog ----------
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Audit Widget',
+    'description' => 'Created by the automated test suite.',
+    'price' => '1234.50',
+    'stock' => '7',
+    'category_id' => '',
+], false);
+$runner->same(302, $r['status'], 'admin can create a product');
+
+$r = $admin->get('/admin/products.php');
+$runner->contains($r['body'], 'Audit Widget', 'created product appears in the admin list');
+$runner->check(preg_match('/products\.php\?edit=(\d+)/', $r['body'], $m) === 1, 'admin list exposes an edit link');
+$productId = (int) ($m[1] ?? 0);
+
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'adjust_stock',
+    'id' => (string) $productId,
+    'delta' => '-1',
+], false);
+$runner->same(302, $r['status'], 'admin can adjust stock');
+$r = $admin->get('/product.php?id=' . $productId);
+$runner->contains($r['body'], '6 in stock', 'stock adjustment is persisted');
+
+$r = $admin->get('/admin/categories.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/categories.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Audit Category',
+], false);
+$runner->same(302, $r['status'], 'admin can create a category');
+
+$r = $admin->get('/admin/categories.php');
+$runner->contains($r['body'], 'Audit Category', 'created category appears in the admin list');
+
+$r = $admin->post('/admin/products.php', [
+    'csrf_token' => Http::csrf($admin->get('/admin/products.php')['body']),
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Categorised Widget',
+    'description' => '',
+    'price' => '10',
+    'stock' => '2',
+    'category_id' => '1',
+], false);
+$runner->same(302, $r['status'], 'admin can create a product in a category');
+
+$r = $admin->get('/admin/categories.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/categories.php', [
+    'csrf_token' => $csrf,
+    'action' => 'delete',
+    'id' => '1',
+]);
+$runner->contains($r['body'], 'still has', 'category with products cannot be deleted');
+
+// ---------- admin orders and stock restore ----------
+$r = $admin->get('/admin/orders.php');
+$runner->contains($r['body'], TEST_CUSTOMER_EMAIL, 'admin order view shows the customer');
+$runner->check(preg_match('/name="id" value="(\d+)"/', $r['body'], $m) === 1, 'admin order view exposes an order id');
+$orderId = (int) ($m[1] ?? 0);
+$csrf = Http::csrf($r['body']);
+
+$r = $admin->post('/admin/orders.php', ['csrf_token' => $csrf, 'id' => (string) $orderId, 'status' => 'cancelled'], false);
+$runner->same(302, $r['status'], 'admin can cancel an order');
+$r = $admin->get('/product.php?id=1');
+$runner->contains($r['body'], '12 in stock', 'cancelling restores stock');
+
+$r = $admin->get('/admin/orders.php');
+$csrf = Http::csrf($r['body']);
+$r = $admin->post('/admin/orders.php', ['csrf_token' => $csrf, 'id' => (string) $orderId, 'status' => 'pending'], false);
+$runner->same(302, $r['status'], 'admin can reopen an order');
+$r = $admin->get('/product.php?id=1');
+$runner->contains($r['body'], '11 in stock', 'reopening deducts stock again');
+
+// ---------- authorisation, CSRF and blocked paths ----------
+$r = $guest->get('/admin/dashboard.php', false);
+$runner->same(302, $r['status'], 'guest is refused the admin dashboard');
+
+$r = $admin->post('/admin/products.php', ['action' => 'save', 'name' => 'No Token'], false);
+$runner->same(419, $r['status'], 'admin POST without CSRF token is rejected');
+$runner->contains($r['body'], 'Request expired', 'CSRF rejection shows the expired-request page');
+
+$r = $admin->post('/product.php?id=1', ['qty' => 1], false);
+$runner->same(419, $r['status'], 'storefront POST without CSRF token is rejected');
+
+foreach (['/data/shop.sqlite', '/inc/db.php', '/.git/config', '/nothing-here'] as $blocked) {
+    $r = $guest->get($blocked);
+    $runner->same(404, $r['status'], 'blocked or missing path returns 404: ' . $blocked);
+}
+
+// ---------- ownership ----------
+$r = $bob->get('/orders.php');
+$runner->contains($r['body'], 'No orders yet', 'a customer only sees their own orders');
+
+// ---------- logout ----------
+$r = $alice->get('/logout.php', false);
+$runner->same(302, $r['status'], 'logout redirects');
+$r = $alice->get('/orders.php', false);
+$runner->same(302, $r['status'], 'logout clears the customer session');
+
+$r = $admin->get('/admin/logout.php', false);
+$runner->same(302, $r['status'], 'admin logout redirects');
+$r = $admin->get('/admin/dashboard.php', false);
+$runner->same(302, $r['status'], 'admin logout clears the admin session');
