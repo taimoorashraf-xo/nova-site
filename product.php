@@ -12,6 +12,13 @@ $p = $stmt->fetch();
 if (!$p) { redirect('products.php'); }
 $pageTitle = $p['name'];
 
+$category = null;
+if (!empty($p['category_id'])) {
+    $catStmt = $db->prepare("SELECT * FROM categories WHERE id = ?");
+    $catStmt->execute([(int) $p['category_id']]);
+    $category = $catStmt->fetch() ?: null;
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
@@ -36,6 +43,9 @@ require __DIR__ . '/partials/header.php';
     <div class="detail-image tone-<?= (int) $p['tone'] ?>"><span class="letter"><?= e($p['letter']) ?></span></div>
     <div class="detail-info">
       <h1><?= e($p['name']) ?></h1>
+      <?php if ($category): ?>
+        <p style="font-size:13px;margin:-6px 0 12px"><a class="text-link" href="category.php?slug=<?= e(urlencode($category['slug'])) ?>"><?= e($category['name']) ?></a></p>
+      <?php endif; ?>
       <p class="price"><?= money($p['price']) ?></p>
       <p><?= e($p['description']) ?></p>
       <p style="color:<?= $p['stock'] > 0 ? '#2a7' : '#c33' ?>"><?= $p['stock'] > 0 ? (int) $p['stock'] . ' in stock' : 'Sold out' ?></p>

@@ -26,6 +26,54 @@ $r = $guest->get('/products.php?category=1');
 $runner->contains($r['body'], 'Orbit Hoodie', 'category filter keeps matching products');
 $runner->missing($r['body'], 'Signal Tee', 'category filter excludes other categories');
 
+// ---------- categories, search and sorting ----------
+$r = $guest->get('/products.php');
+$runner->contains($r['body'], 'category.php?slug=hoodies', 'listing links to category pages');
+
+$r = $guest->get('/category.php?slug=hoodies');
+$runner->same(200, $r['status'], 'category landing page responds');
+$runner->contains($r['body'], 'COLLECTION', 'category page renders its heading');
+$runner->contains($r['body'], 'Orbit Hoodie', 'category page lists its products');
+$runner->missing($r['body'], 'Signal Tee', 'category page excludes other categories');
+$runner->contains($r['body'], 'category.php?slug=hoodies"', 'category page marks the active chip');
+
+$r = $guest->get('/category.php?slug=does-not-exist');
+$runner->same(404, $r['status'], 'unknown category returns not found');
+$runner->contains($r['body'], 'Category not found', 'unknown category shows a friendly page');
+
+$r = $guest->get('/product.php?id=1');
+$runner->contains($r['body'], 'category.php?slug=hoodies', 'product page links to its category');
+
+$r = $guest->get('/products.php?q=heavyweight');
+$runner->contains($r['body'], 'Orbit Hoodie', 'search matches a description');
+
+$r = $guest->get('/products.php?q=Outerwear');
+$runner->contains($r['body'], 'Frame Jacket', 'search matches a category name');
+$runner->missing($r['body'], 'Signal Tee', 'category-name search filters out other products');
+
+$r = $guest->get('/products.php?sort=price_asc');
+$runner->check(
+    strpos($r['body'], 'NOVA Cap') !== false && strpos($r['body'], 'Frame Jacket') !== false
+        && strpos($r['body'], 'NOVA Cap') < strpos($r['body'], 'Frame Jacket'),
+    'sort price_asc lists cheaper products first'
+);
+
+$r = $guest->get('/products.php?sort=price_desc');
+$runner->check(
+    strpos($r['body'], 'Frame Jacket') !== false && strpos($r['body'], 'NOVA Cap') !== false
+        && strpos($r['body'], 'Frame Jacket') < strpos($r['body'], 'NOVA Cap'),
+    'sort price_desc lists dearer products first'
+);
+
+$r = $guest->get('/products.php?sort=name');
+$runner->check(
+    strpos($r['body'], 'Afterdark Hoodie') < strpos($r['body'], 'Orbit Hoodie'),
+    'sort name orders products alphabetically'
+);
+
+$r = $guest->get('/products.php?sort=bogus');
+$runner->same(200, $r['status'], 'unknown sort value falls back safely');
+
 $r = $guest->get('/product.php?id=1');
 $runner->same(200, $r['status'], 'product page responds');
 $runner->contains($r['body'], 'Rs 6,500', 'product page shows the price');

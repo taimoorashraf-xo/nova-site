@@ -5,7 +5,7 @@ require __DIR__ . '/inc/functions.php';
 $db = get_db();
 $active = 'home';
 
-$featured = $db->query("SELECT * FROM products ORDER BY id LIMIT 4")->fetchAll();
+$products = $db->query("SELECT * FROM products ORDER BY id LIMIT 4")->fetchAll();
 require __DIR__ . '/partials/header.php';
 ?>
 
@@ -32,19 +32,7 @@ require __DIR__ . '/partials/header.php';
       <div><p class="eyebrow">CURATED FOR YOU</p><h2>Featured pieces</h2></div>
       <a class="text-link" href="products.php">View all products &rarr;</a>
     </div>
-    <div class="product-grid">
-      <?php foreach ($featured as $p): ?>
-        <div class="product-card">
-          <a href="product.php?id=<?= $p['id'] ?>">
-            <div class="product-image tone-<?= $p['tone'] ?>"><span class="letter"><?= e($p['letter']) ?></span></div>
-          </a>
-          <div class="product-info">
-            <h3><a href="product.php?id=<?= $p['id'] ?>"><?= e($p['name']) ?></a></h3>
-            <div class="product-meta"><span><?= money($p['price']) ?></span><span><?= $p['stock'] > 0 ? 'In stock' : 'Sold out' ?></span></div>
-          </div>
-        </div>
-      <?php endforeach; ?>
-    </div>
+    <?php require __DIR__ . '/partials/product-grid.php'; ?>
   </div>
 </section>
 
