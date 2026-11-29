@@ -1,5 +1,5 @@
 <?php
-session_start();
+require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/db.php';
 require __DIR__ . '/inc/functions.php';
 $db = get_db();
@@ -7,12 +7,12 @@ $active = 'products';
 $pageTitle = 'Products';
 
 $categories = $db->query("SELECT * FROM categories ORDER BY name")->fetchAll();
-$catId = $_GET['category'] ?? '';
-$q = trim($_GET['q'] ?? '');
+$catId = (int) ($_GET['category'] ?? 0);
+$q = trim((string) ($_GET['q'] ?? ''));
 
 $sql = "SELECT * FROM products WHERE 1=1";
 $params = [];
-if ($catId !== '') { $sql .= " AND category_id = ?"; $params[] = $catId; }
+if ($catId > 0) { $sql .= " AND category_id = ?"; $params[] = $catId; }
 if ($q !== '') { $sql .= " AND name LIKE ?"; $params[] = "%$q%"; }
 $sql .= " ORDER BY id";
 $stmt = $db->prepare($sql);

@@ -3,10 +3,19 @@
 !.env.example
 
 /data/*.sqlite
+/data/*.sqlite-*
 /data/*.db
+/data/*.db-*
 
 /vendor/
 /node_modules/
+
+# Local database backups created during maintenance (never commit).
+/.backups/
+
+# Uploaded product images are runtime data; keep the folder, drop the files.
+/uploads/products/*
+!/uploads/products/.gitkeep
 
 .DS_Store
 Thumbs.db

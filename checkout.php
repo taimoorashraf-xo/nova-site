@@ -1,5 +1,5 @@
 <?php
-session_start();
+require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/db.php';
 require __DIR__ . '/inc/functions.php';
 $db = get_db();
@@ -8,31 +8,43 @@ $active = 'cart';
 $pageTitle = 'Checkout';
 
 $customer = current_customer($db);
+if (!$customer) {
+    unset($_SESSION['customer_id']);
+    redirect('login.php');
+}
+
 $items = cart_items($db);
 if (!$items) redirect('products.php');
 $total = cart_total($db);
 $error = '';
+$allowedPayments = ['cod'];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name = trim($_POST['name'] ?? '');
-    $address = trim($_POST['address'] ?? '');
-    $city = trim($_POST['city'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $payment = $_POST['payment'] ?? 'cod';
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    csrf_verify();
+
+    $name = trim((string) ($_POST['name'] ?? ''));
+    $address = trim((string) ($_POST['address'] ?? ''));
+    $city = trim((string) ($_POST['city'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $payment = (string) ($_POST['payment'] ?? 'cod');
 
     if ($name === '' || $address === '' || $phone === '') {
         $error = 'Please fill in your shipping details.';
+    } elseif (text_length($name) > 120 || text_length($address) > 255
+        || text_length($city) > 120 || text_length($phone) > 40) {
+        $error = 'One of your shipping details is too long.';
+    } elseif (!in_array($payment, $allowedPayments, true)) {
+        $error = 'Please choose a valid payment method.';
     } else {
         try {
             $db->beginTransaction();
 
-            // Re-check stock for every item before committing to the order.
+            // Deduct stock with a guarded update so two checkouts cannot oversell.
+            $stockStmt = $db->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
             foreach ($items as $it) {
-                $stmt = $db->prepare("SELECT stock FROM products WHERE id = ?");
-                $stmt->execute([$it['product']['id']]);
-                $stock = (int)$stmt->fetchColumn();
-                if ($stock < $it['qty']) {
-                    throw new Exception($it['product']['name'] . ' no longer has enough stock.');
+                $stockStmt->execute([$it['qty'], $it['product']['id'], $it['qty']]);
+                if ($stockStmt->rowCount() !== 1) {
+                    throw new UserFacingException($it['product']['name'] . ' no longer has enough stock.');
                 }
             }
 
@@ -41,18 +53,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $orderId = $db->lastInsertId();
 
             $itemStmt = $db->prepare("INSERT INTO order_items (order_id, product_id, product_name, price, quantity) VALUES (?,?,?,?,?)");
-            $stockStmt = $db->prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
             foreach ($items as $it) {
                 $itemStmt->execute([$orderId, $it['product']['id'], $it['product']['name'], $it['product']['price'], $it['qty']]);
-                $stockStmt->execute([$it['qty'], $it['product']['id']]);
             }
 
             $db->commit();
             unset($_SESSION['cart']);
             redirect('orders.php?placed=1');
-        } catch (Exception $ex) {
-            $db->rollBack();
+        } catch (UserFacingException $ex) {
+            if ($db->inTransaction()) $db->rollBack();
             $error = $ex->getMessage();
+        } catch (Throwable $ex) {
+            if ($db->inTransaction()) $db->rollBack();
+            error_log('[NOVA] Checkout failed: ' . $ex->getMessage());
+            $error = 'We could not place your order. Please try again.';
         }
     }
 }
@@ -66,13 +80,18 @@ require __DIR__ . '/partials/header.php';
     <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
 
     <form method="post" style="display:flex;flex-direction:column;gap:12px">
-      <input name="name" placeholder="Full name" value="<?= e($customer['name']) ?>" required style="padding:10px;border:1px solid #ccc">
-      <input name="address" placeholder="Address" value="<?= e($customer['address'] ?? '') ?>" required style="padding:10px;border:1px solid #ccc">
-      <input name="city" placeholder="City" value="<?= e($customer['city'] ?? '') ?>" style="padding:10px;border:1px solid #ccc">
-      <input name="phone" placeholder="Phone" value="<?= e($customer['phone'] ?? '') ?>" required style="padding:10px;border:1px solid #ccc">
-      <select name="payment" style="padding:10px;border:1px solid #ccc">
+      <?= csrf_field() ?>
+      <label for="ship-name">Full name</label>
+      <input id="ship-name" name="name" value="<?= e($customer['name']) ?>" required maxlength="120" style="padding:10px;border:1px solid #ccc">
+      <label for="ship-address">Address</label>
+      <input id="ship-address" name="address" value="<?= e($customer['address'] ?? '') ?>" required maxlength="255" style="padding:10px;border:1px solid #ccc">
+      <label for="ship-city">City</label>
+      <input id="ship-city" name="city" value="<?= e($customer['city'] ?? '') ?>" maxlength="120" style="padding:10px;border:1px solid #ccc">
+      <label for="ship-phone">Phone</label>
+      <input id="ship-phone" name="phone" value="<?= e($customer['phone'] ?? '') ?>" required maxlength="40" style="padding:10px;border:1px solid #ccc">
+      <label for="payment">Payment</label>
+      <select id="payment" name="payment" style="padding:10px;border:1px solid #ccc">
         <option value="cod">Cash on delivery</option>
-        <option value="card">Card (demo, not processed)</option>
       </select>
       <p style="font-weight:700">Total: <?= money($total) ?></p>
       <button class="btn btn-dark" type="submit">Place order</button>

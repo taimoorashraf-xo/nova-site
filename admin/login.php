@@ -1,21 +1,39 @@
 <?php
-session_start();
+require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/db.php';
 require __DIR__ . '/../inc/functions.php';
 $db = get_db();
 $error = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $stmt = $db->prepare("SELECT * FROM admins WHERE email = ?");
-    $stmt->execute([$email]);
-    $a = $stmt->fetch();
-    if ($a && password_verify($password, $a['password'])) {
-        $_SESSION['admin_id'] = $a['id'];
-        redirect('dashboard.php');
+if (admin_count($db) === 0) {
+    redirect('setup.php');
+}
+
+if (!empty($_SESSION['admin_id']) && current_admin($db)) {
+    redirect('dashboard.php');
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    csrf_verify();
+
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $password = (string) ($_POST['password'] ?? '');
+
+    if ($email === '' || $password === '') {
+        $error = 'Please enter your email and password.';
     } else {
-        $error = 'Wrong email or password.';
+        $stmt = $db->prepare("SELECT * FROM admins WHERE lower(email) = lower(?)");
+        $stmt->execute([$email]);
+        $a = $stmt->fetch();
+        if ($a && password_verify($password, $a['password'])) {
+            session_regenerate_id(true);
+            unset($_SESSION['csrf_token']);
+            $_SESSION['admin_id'] = $a['id'];
+            $_SESSION['last_activity'] = time();
+            redirect('dashboard.php');
+        } else {
+            $error = 'Wrong email or password.';
+        }
     }
 }
 ?>
@@ -30,10 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div style="max-width:380px;margin:120px auto;padding:30px;border:1px solid #e3e1da">
   <h2 style="font-family:'Space Grotesk'">NOVA Admin</h2>
   <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
-  <p style="color:#888;font-size:13px">Demo login: admin@nova.com / admin123</p>
   <form method="post" style="display:flex;flex-direction:column;gap:12px">
-    <input name="email" type="email" placeholder="Email" required style="padding:10px;border:1px solid #ccc">
-    <input name="password" type="password" placeholder="Password" required style="padding:10px;border:1px solid #ccc">
+    <?= csrf_field() ?>
+    <label for="admin-email">Email</label>
+    <input id="admin-email" name="email" type="email" required maxlength="190" style="padding:10px;border:1px solid #ccc">
+    <label for="admin-password">Password</label>
+    <input id="admin-password" name="password" type="password" required style="padding:10px;border:1px solid #ccc">
     <button class="btn" type="submit">Log in</button>
   </form>
 </div>

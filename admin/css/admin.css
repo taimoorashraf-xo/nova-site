@@ -236,3 +236,21 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
   .print-only { display: block; margin-bottom: 14px; }
   .grid-2, .grid-eq { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- Small utilities ---------- */
+.full { grid-column: 1 / -1; }
+.mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .2s;
+}
+.mini-btn:hover { background: var(--ink); color: #fff; }
+.flash { margin: 0 0 16px; font-size: 14px; }

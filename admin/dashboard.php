@@ -1,9 +1,9 @@
 <?php
-session_start();
+require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/db.php';
 require __DIR__ . '/../inc/functions.php';
 $db = get_db();
-require_admin_login();
+require_admin_login($db);
 $admin = current_admin($db);
 $active = 'dashboard';
 $pageTitle = 'Dashboard';
@@ -38,15 +38,25 @@ require __DIR__ . '/partials/header.php';
 </ul>
 
 <h3>Recent orders</h3>
-<table style="width:100%;border-collapse:collapse">
-  <?php foreach ($recentOrders as $o): ?>
-    <tr style="border-bottom:1px solid #eee">
-      <td style="padding:8px 0">#<?= $o['id'] ?></td>
-      <td><?= e($o['customer_name'] ?? 'Guest') ?></td>
-      <td><?= e(ucfirst($o['status'])) ?></td>
-      <td><?= money($o['total']) ?></td>
-    </tr>
-  <?php endforeach; ?>
-</table>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>#</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
+    </thead>
+    <tbody>
+      <?php if (!$recentOrders): ?>
+        <tr class="empty-row"><td colspan="4">No orders yet.</td></tr>
+      <?php endif; ?>
+      <?php foreach ($recentOrders as $o): ?>
+        <tr>
+          <td>#<?= (int) $o['id'] ?></td>
+          <td><?= e($o['customer_name'] ?? 'Guest') ?></td>
+          <td><?= e(ucfirst($o['status'])) ?></td>
+          <td class="num"><?= money($o['total']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

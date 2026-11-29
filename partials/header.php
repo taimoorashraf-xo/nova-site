@@ -10,6 +10,7 @@
 <header class="site-header">
   <div class="container nav">
     <a class="logo" href="index.php">NOVA<span>.</span></a>
+    <button class="nav-toggle" type="button" data-nav-toggle aria-label="Toggle navigation" aria-expanded="false">Menu</button>
     <nav>
       <a href="index.php" class="<?= ($active ?? '') === 'home' ? 'active' : '' ?>">Home</a>
       <a href="products.php" class="<?= ($active ?? '') === 'products' ? 'active' : '' ?>">Products</a>
@@ -21,7 +22,7 @@
       <?php else: ?>
         <a href="login.php">Login</a>
       <?php endif; ?>
-      <a class="cart-link" href="cart.php">Cart <span id="cart-count"><?= cart_count() ?></span></a>
+      <a class="cart-link" href="cart.php">Cart <span id="cart-count"><?= cart_count($db) ?></span></a>
     </div>
   </div>
 </header>

@@ -1,5 +1,5 @@
 <?php
-session_start();
+require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/db.php';
 require __DIR__ . '/inc/functions.php';
 $db = get_db();
@@ -28,13 +28,13 @@ require __DIR__ . '/partials/header.php';
     <?php foreach ($orders as $o): $itemStmt->execute([$o['id']]); $items = $itemStmt->fetchAll(); ?>
       <div style="border:1px solid #eee;padding:18px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;font-weight:700">
-          <span>Order #<?= $o['id'] ?> &middot; <?= e(ucfirst($o['status'])) ?></span>
+          <span>Order #<?= (int) $o['id'] ?> &middot; <?= e(ucfirst($o['status'])) ?></span>
           <span><?= money($o['total']) ?></span>
         </div>
         <p style="color:#888;font-size:13px;margin:4px 0 10px"><?= e($o['created_at']) ?></p>
         <ul style="margin:0;padding-left:18px;color:#555;font-size:14px">
           <?php foreach ($items as $it): ?>
-            <li><?= e($it['product_name']) ?> &times; <?= $it['quantity'] ?></li>
+            <li><?= e($it['product_name']) ?> &times; <?= (int) $it['quantity'] ?></li>
           <?php endforeach; ?>
         </ul>
       </div>

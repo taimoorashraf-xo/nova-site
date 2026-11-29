@@ -1,7 +1,80 @@
 <?php
-function e($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
-function money($n) { return 'Rs ' . number_format((float)$n); }
+
+function e($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
+function money($n) { return 'Rs ' . number_format((float) $n); }
 function redirect($url) { header("Location: $url"); exit; }
+
+// Thrown for validation/business errors whose message is safe to show to users.
+class UserFacingException extends Exception {}
+
+function text_length($s) {
+    return function_exists('mb_strlen') ? mb_strlen((string) $s, 'UTF-8') : strlen((string) $s);
+}
+
+function first_letter($s) {
+    $s = trim((string) $s);
+    if ($s === '') return 'N';
+    $c = function_exists('mb_substr') ? mb_substr($s, 0, 1, 'UTF-8') : substr($s, 0, 1);
+    $c = function_exists('mb_strtoupper') ? mb_strtoupper($c, 'UTF-8') : strtoupper($c);
+    return $c === '' ? 'N' : $c;
+}
+
+// ---------- CSRF ----------
+function csrf_token() {
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrf_field() {
+    return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
+}
+
+function csrf_verify() {
+    $sent = $_POST['csrf_token'] ?? '';
+    $known = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($sent) || $sent === '' || !is_string($known) || $known === ''
+        || !hash_equals($known, $sent)) {
+        http_response_code(419);
+        echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+            . '<title>Request expired | NOVA</title>'
+            . '<style>body{margin:0;font-family:Arial,sans-serif;background:#f6f5f2;color:#111;'
+            . 'display:grid;place-items:center;min-height:100vh;padding:24px}'
+            . '.box{max-width:520px;background:#fff;border:1px solid #deddd8;padding:36px}'
+            . 'h1{font-size:24px;margin:0 0 12px}p{color:#555;line-height:1.6;margin:0 0 16px}'
+            . 'a,button{font:inherit;color:#111;font-weight:700;cursor:pointer}'
+            . '</style></head><body><div class="box"><h1>Request expired</h1>'
+            . '<p>Your session expired or this form could not be verified. '
+            . 'Please go back, refresh the page and try again.</p>'
+            . '<p><a href="javascript:history.back()">Go back</a></p></div></body></html>';
+        exit;
+    }
+}
+
+function require_csrf() {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        csrf_verify();
+    }
+}
+
+// ---------- Flash messages ----------
+function set_flash($message, $type = 'success') {
+    $_SESSION['flash'] = [
+        'message' => (string) $message,
+        'type' => $type === 'error' ? 'error' : 'success',
+    ];
+}
+
+function take_flash() {
+    if (empty($_SESSION['flash']) || !is_array($_SESSION['flash'])) {
+        return null;
+    }
+    $flash = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+    return $flash;
+}
 
 // ---------- Customer auth ----------
 function current_customer(PDO $db) {
@@ -10,6 +83,7 @@ function current_customer(PDO $db) {
     $stmt->execute([$_SESSION['customer_id']]);
     return $stmt->fetch() ?: null;
 }
+
 function require_customer_login() {
     if (empty($_SESSION['customer_id'])) redirect('login.php');
 }
@@ -21,14 +95,24 @@ function current_admin(PDO $db) {
     $stmt->execute([$_SESSION['admin_id']]);
     return $stmt->fetch() ?: null;
 }
-function require_admin_login() {
+
+function require_admin_login(?PDO $db = null) {
     if (empty($_SESSION['admin_id'])) redirect('login.php');
+    if ($db instanceof PDO && !current_admin($db)) {
+        unset($_SESSION['admin_id']);
+        redirect('login.php');
+    }
+}
+
+function admin_count(PDO $db) {
+    return (int) $db->query("SELECT COUNT(*) FROM admins")->fetchColumn();
 }
 
 // ---------- Cart (session-based: product_id => quantity) ----------
 function cart_items(PDO $db) {
-    if (empty($_SESSION['cart'])) return [];
+    if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) return [];
     $ids = array_keys($_SESSION['cart']);
+    if (!$ids) return [];
     $in = implode(',', array_fill(0, count($ids), '?'));
     $stmt = $db->prepare("SELECT * FROM products WHERE id IN ($in)");
     $stmt->execute($ids);
@@ -36,18 +120,33 @@ function cart_items(PDO $db) {
 
     $items = [];
     foreach ($products as $p) {
-        $qty = min($_SESSION['cart'][$p['id']], $p['stock']);
+        $qty = min((int) $_SESSION['cart'][$p['id']], (int) $p['stock']);
         if ($qty < 1) continue;
         $items[] = ['product' => $p, 'qty' => $qty, 'subtotal' => $qty * $p['price']];
     }
     return $items;
 }
-function cart_count() {
-    if (empty($_SESSION['cart'])) return 0;
-    return array_sum($_SESSION['cart']);
+
+function cart_count(?PDO $db = null) {
+    if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) return 0;
+    if ($db instanceof PDO) {
+        $count = 0;
+        foreach (cart_items($db) as $item) {
+            $count += (int) $item['qty'];
+        }
+        return $count;
+    }
+    $count = 0;
+    foreach ($_SESSION['cart'] as $qty) {
+        $count += max(0, (int) $qty);
+    }
+    return $count;
 }
+
 function cart_total(PDO $db) {
     $total = 0;
-    foreach (cart_items($db) as $it) $total += $it['subtotal'];
+    foreach (cart_items($db) as $item) {
+        $total += $item['subtotal'];
+    }
     return $total;
 }

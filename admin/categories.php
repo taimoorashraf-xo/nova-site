@@ -1,81 +1,132 @@
 <?php
-session_start();
+require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/db.php';
 require __DIR__ . '/../inc/functions.php';
 $db = get_db();
-require_admin_login();
+require_admin_login($db);
 $admin = current_admin($db);
 $active = 'categories';
 $pageTitle = 'Categories';
-$flash = '';
 $error = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    if ($action === 'save') {
-        $id = (int)($_POST['id'] ?? 0);
-        $name = trim($_POST['name'] ?? '');
-        $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
-        if ($id) {
-            $db->prepare("UPDATE categories SET name=?, slug=? WHERE id=?")->execute([$name, $slug, $id]);
-            $flash = 'Category updated (products keep the new name automatically).';
-        } else {
-            $db->prepare("INSERT INTO categories (name, slug) VALUES (?,?)")->execute([$name, $slug]);
-            $flash = 'Category added.';
-        }
-    } elseif ($action === 'delete') {
-        $id = (int)$_POST['id'];
-        $stmt = $db->prepare("SELECT COUNT(*) FROM products WHERE category_id = ?");
-        $stmt->execute([$id]);
-        $productCount = (int)$stmt->fetchColumn();
-        if ($productCount > 0) {
-            $error = "Can't delete this category, it still has $productCount product(s) in it.";
-        } else {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    csrf_verify();
+    $action = (string) ($_POST['action'] ?? '');
+
+    try {
+        if ($action === 'save') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $name = trim((string) ($_POST['name'] ?? ''));
+
+            if ($name === '' || text_length($name) > 120) {
+                throw new UserFacingException('Please enter a category name (120 characters max).');
+            }
+
+            $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
+            $slug = trim($slug, '-');
+            if ($slug === '') {
+                throw new UserFacingException('Category names must contain at least one letter or number.');
+            }
+
+            $dup = $db->prepare("SELECT id FROM categories WHERE slug = ? AND id != ?");
+            $dup->execute([$slug, $id]);
+            if ($dup->fetch()) {
+                throw new UserFacingException('A category with a similar name already exists.');
+            }
+
+            if ($id > 0) {
+                $db->prepare("UPDATE categories SET name=?, slug=? WHERE id=?")->execute([$name, $slug, $id]);
+                set_flash('Category updated.');
+            } else {
+                $db->prepare("INSERT INTO categories (name, slug) VALUES (?,?)")->execute([$name, $slug]);
+                set_flash('Category added.');
+            }
+            redirect('categories.php');
+        } elseif ($action === 'delete') {
+            $id = (int) ($_POST['id'] ?? 0);
+            if ($id <= 0) {
+                throw new UserFacingException('Category not found.');
+            }
+            $stmt = $db->prepare("SELECT COUNT(*) FROM products WHERE category_id = ?");
+            $stmt->execute([$id]);
+            $productCount = (int) $stmt->fetchColumn();
+            if ($productCount > 0) {
+                throw new UserFacingException("Can't delete this category, it still has $productCount product(s) in it.");
+            }
             $db->prepare("DELETE FROM categories WHERE id = ?")->execute([$id]);
-            $flash = 'Category deleted.';
+            set_flash('Category deleted.');
+            redirect('categories.php');
         }
+        redirect('categories.php');
+    } catch (UserFacingException $ex) {
+        $error = $ex->getMessage();
+    } catch (Throwable $ex) {
+        error_log('[NOVA] Category save failed: ' . $ex->getMessage());
+        $error = 'Could not save the category. Please try again.';
     }
 }
 
 $categories = $db->query("SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count FROM categories c ORDER BY c.name")->fetchAll();
-$editId = (int)($_GET['edit'] ?? 0);
+$editId = (int) ($_GET['edit'] ?? 0);
 $editing = null;
-if ($editId) {
+if ($editId > 0) {
     $stmt = $db->prepare("SELECT * FROM categories WHERE id = ?");
     $stmt->execute([$editId]);
-    $editing = $stmt->fetch();
+    $editing = $stmt->fetch() ?: null;
+}
+
+$form = [
+    'id' => $editing['id'] ?? 0,
+    'name' => $editing['name'] ?? '',
+];
+if ($error !== '' && ($_POST['action'] ?? '') === 'save') {
+    $form = [
+        'id' => (int) ($_POST['id'] ?? 0),
+        'name' => trim((string) ($_POST['name'] ?? '')),
+    ];
 }
 
 require __DIR__ . '/partials/header.php';
 ?>
 
 <div class="page-head"><div><p class="eyebrow">CATALOG</p><h1>Categories</h1></div></div>
-<?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
 
 <form method="post" style="display:flex;gap:10px;max-width:500px;margin-bottom:30px">
+  <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
-  <input type="hidden" name="id" value="<?= $editing['id'] ?? '' ?>">
-  <input name="name" placeholder="Category name" value="<?= e($editing['name'] ?? '') ?>" required style="padding:10px;border:1px solid #ccc;flex:1">
-  <button class="btn" type="submit"><?= $editing ? 'Save' : 'Add' ?></button>
+  <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
+  <input name="name" placeholder="Category name" value="<?= e($form['name']) ?>" required maxlength="120" style="padding:10px;border:1px solid #ccc;flex:1">
+  <button class="btn" type="submit"><?= $form['id'] ? 'Save' : 'Add' ?></button>
 </form>
 
-<table style="width:100%;border-collapse:collapse">
-  <tr style="text-align:left;border-bottom:1px solid #ddd"><th>Name</th><th>Products</th><th></th></tr>
-  <?php foreach ($categories as $c): ?>
-    <tr style="border-bottom:1px solid #eee">
-      <td style="padding:8px 0"><?= e($c['name']) ?></td>
-      <td><?= $c['product_count'] ?></td>
-      <td>
-        <a href="categories.php?edit=<?= $c['id'] ?>">Edit</a>
-        &nbsp;
-        <form method="post" style="display:inline" onsubmit="return confirm('Delete this category?')">
-          <input type="hidden" name="action" value="delete">
-          <input type="hidden" name="id" value="<?= $c['id'] ?>">
-          <button class="mini-btn" type="submit">Delete</button>
-        </form>
-      </td>
-    </tr>
-  <?php endforeach; ?>
-</table>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Name</th><th class="num">Products</th><th></th></tr>
+    </thead>
+    <tbody>
+      <?php if (!$categories): ?>
+        <tr class="empty-row"><td colspan="3">No categories yet. Add your first category above.</td></tr>
+      <?php endif; ?>
+      <?php foreach ($categories as $c): ?>
+        <tr>
+          <td><?= e($c['name']) ?></td>
+          <td class="num"><?= (int) $c['product_count'] ?></td>
+          <td>
+            <div class="row-actions">
+              <a href="categories.php?edit=<?= (int) $c['id'] ?>">Edit</a>
+              <form method="post" onsubmit="return confirm('Delete this category?')">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+                <button class="mini-btn" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

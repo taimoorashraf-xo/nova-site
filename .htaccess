@@ -1,0 +1,29 @@
+# NOVA production rules (Apache 2.4+).
+# These rules are a defence-in-depth layer only: always verify that the host
+# honours .htaccess (AllowOverride) or add equivalent rules at the server level.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Block Git metadata and internal application directories.
+  RewriteRule (^|/)\.git(/|$) - [R=404,L]
+  RewriteRule ^(data|inc)(/|$) - [R=404,L]
+
+  # Block SQLite databases, journals and logs anywhere in the tree.
+  RewriteRule \.(sqlite3?|db|log)(-(journal|wal|shm))?$ - [R=404,L,NC]
+</IfModule>
+
+# Fallback when mod_rewrite is unavailable.
+<IfModule mod_authz_core.c>
+  <FilesMatch "(^\.|\.(sqlite3?|db|log)(-(journal|wal|shm))?$)">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "(^\.|\.(sqlite3?|db|log)(-(journal|wal|shm))?$)">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
