@@ -28,6 +28,7 @@ require __DIR__ . '/partials/header.php';
   <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Products</p><p style="font-size:24px;font-weight:700"><?= $totalProducts ?></p></div>
   <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Customers</p><p style="font-size:24px;font-weight:700"><?= $totalCustomers ?></p></div>
 </div>
+<p class="muted" style="font-size:12px;margin:-10px 0 24px">Sales exclude cancelled orders; the order count includes every order, cancelled or not.</p>
 
 <h3>Needs attention (low stock)</h3>
 <?php if (!$lowStock): ?><p style="color:#888">Nothing low on stock.</p><?php endif; ?>
