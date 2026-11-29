@@ -75,6 +75,26 @@ $clamped = cart_items($db);
 $runner->same((int) $db->query('SELECT stock FROM products WHERE id = 1')->fetchColumn(), $clamped[0]['qty'], 'cart_items() clamps a line to available stock');
 unset($_SESSION['cart']);
 
+// ---------- unavailable cart lines ----------
+$_SESSION['cart'] = [1 => 1, 99999 => 2];
+$notices = cart_notices($db);
+$runner->same(1, count($notices), 'cart_notices() reports a missing product');
+$runner->check(!isset($_SESSION['cart'][99999]), 'cart_notices() removes a missing product');
+$runner->same(1, count(cart_items($db)), 'available cart lines survive pruning');
+
+$db->exec('UPDATE products SET stock = 0 WHERE id = 2');
+$_SESSION['cart'] = [2 => 1];
+$notices = cart_notices($db);
+$runner->contains(implode(' ', $notices), 'sold out', 'cart_notices() reports a sold-out product');
+$runner->same([], $_SESSION['cart'], 'cart_notices() empties a sold-out line');
+
+$db->exec('UPDATE products SET stock = 4 WHERE id = 2');
+$_SESSION['cart'] = [2 => 99];
+$notices = cart_notices($db);
+$runner->contains(implode(' ', $notices), 'only 4 left', 'cart_notices() explains a clamped quantity');
+$runner->same(4, $_SESSION['cart'][2], 'cart_notices() clamps to available stock');
+unset($_SESSION['cart']);
+
 // ---------- admin password hashing ----------
 $hash = password_hash('TestPassword123', PASSWORD_DEFAULT);
 $runner->check(password_verify('TestPassword123', $hash), 'password hashing round-trips');

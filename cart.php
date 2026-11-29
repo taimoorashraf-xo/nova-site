@@ -27,6 +27,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     redirect('cart.php');
 }
 
+$notices = cart_notices($db);
 $items = cart_items($db);
 $total = cart_total($db);
 require __DIR__ . '/partials/header.php';
@@ -35,6 +36,10 @@ require __DIR__ . '/partials/header.php';
 <section class="section">
   <div class="container">
     <h2 style="font-family:'Space Grotesk'">Your cart</h2>
+
+    <?php foreach ($notices as $notice): ?>
+      <p style="background:#fff8e1;border:1px solid #f0e0b0;padding:10px 14px;margin:0 0 16px"><?= e($notice) ?></p>
+    <?php endforeach; ?>
 
     <?php if (!$items): ?>
       <p>Your cart is empty. <a class="text-link" href="products.php">Go shop &rarr;</a></p>

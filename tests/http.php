@@ -144,6 +144,10 @@ $alice->post('/product.php?id=1', ['csrf_token' => $csrf, 'qty' => 1]);
 $r = $alice->get('/checkout.php');
 $runner->same(200, $r['status'], 'checkout page responds for a signed-in customer');
 $runner->contains($r['body'], 'Cash on delivery', 'checkout keeps the COD payment option');
+$runner->contains($r['body'], 'Order summary', 'checkout shows an order summary');
+$runner->contains($r['body'], 'Orbit Hoodie', 'summary lists the ordered product');
+$runner->contains($r['body'], 'Rs 6,500', 'summary shows the line total');
+$runner->contains($r['body'], 'Online payment is not available', 'checkout states that online payment is unavailable');
 $csrf = Http::csrf($r['body']);
 
 $r = $alice->post('/checkout.php', [
@@ -389,6 +393,44 @@ $r = $admin->post('/admin/orders.php', ['csrf_token' => $csrf, 'id' => (string) 
 $runner->same(302, $r['status'], 'admin can reopen an order');
 $r = $admin->get('/product.php?id=1');
 $runner->contains($r['body'], '11 in stock', 'reopening deducts stock again');
+
+// ---------- sold-out cart handling end to end ----------
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'save',
+    'id' => '0',
+    'name' => 'Ephemeral Item',
+    'description' => '',
+    'price' => '100',
+    'stock' => '1',
+    'category_id' => '',
+], false);
+$r = $admin->get('/admin/products.php');
+$runner->check(preg_match('/products\.php\?edit=(\d+)/', $r['body'], $m) === 1, 'new product is listed first');
+$ephemeralId = (int) ($m[1] ?? 0);
+
+$r = $bob->get('/product.php?id=' . $ephemeralId);
+$csrf = Http::csrf($r['body']);
+$bob->post('/product.php?id=' . $ephemeralId, ['csrf_token' => $csrf, 'qty' => 1], false);
+$r = $bob->get('/cart.php');
+$runner->contains($r['body'], 'Ephemeral Item', 'customer can put the last unit in the cart');
+
+$r = $admin->get('/admin/products.php');
+$csrf = Http::csrf($r['body']);
+$admin->post('/admin/products.php', [
+    'csrf_token' => $csrf,
+    'action' => 'adjust_stock',
+    'id' => (string) $ephemeralId,
+    'delta' => '-1',
+], false);
+
+$r = $bob->get('/cart.php');
+$runner->contains($r['body'], 'sold out', 'cart explains a product that sold out');
+$runner->contains($r['body'], 'Your cart is empty', 'sold-out line is removed from the cart');
+$r = $bob->get('/cart.php');
+$runner->missing($r['body'], 'sold out', 'sold-out notice is not repeated after pruning');
 
 // ---------- authorisation, CSRF and blocked paths ----------
 $r = $guest->get('/admin/dashboard.php', false);

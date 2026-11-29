@@ -241,3 +241,58 @@ function cart_total(PDO $db) {
     }
     return $total;
 }
+
+/**
+ * Drop cart lines that can no longer be bought and clamp quantities to the
+ * stock on hand. Returns messages explaining every change, so the cart never
+ * loses an item silently.
+ *
+ * @return string[]
+ */
+function cart_notices(PDO $db): array {
+    if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
+        return [];
+    }
+
+    $ids = array_map('intval', array_keys($_SESSION['cart']));
+    if (!$ids) {
+        return [];
+    }
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $db->prepare("SELECT id, name, stock FROM products WHERE id IN ($in)");
+    $stmt->execute($ids);
+    $products = [];
+    foreach ($stmt->fetchAll() as $p) {
+        $products[(int) $p['id']] = $p;
+    }
+
+    $notices = [];
+    foreach ($_SESSION['cart'] as $id => $quantity) {
+        $id = (int) $id;
+        $quantity = (int) $quantity;
+
+        if (!isset($products[$id])) {
+            $notices[] = 'An item in your cart is no longer available and was removed.';
+            unset($_SESSION['cart'][$id]);
+            continue;
+        }
+        if ($quantity < 1) {
+            unset($_SESSION['cart'][$id]);
+            continue;
+        }
+
+        $stock = (int) $products[$id]['stock'];
+        if ($stock < 1) {
+            $notices[] = $products[$id]['name'] . ' is sold out and was removed from your cart.';
+            unset($_SESSION['cart'][$id]);
+            continue;
+        }
+        if ($quantity > $stock) {
+            $_SESSION['cart'][$id] = $stock;
+            $notices[] = $products[$id]['name'] . ' has only ' . $stock
+                . ' left in stock, so the quantity was adjusted.';
+        }
+    }
+
+    return $notices;
+}
