@@ -375,19 +375,31 @@ function store_product_image(array $file): string {
     return $relative . '/' . $name;
 }
 
+/**
+ * True when a stored image value is a path this application owns:
+ * curated demo photography in assets/products (tracked in git) or an
+ * administrator upload in uploads/products (random name, runtime data).
+ * Anything else, including traversal attempts, is rejected.
+ */
+function valid_product_image_path(?string $image): bool {
+    $image = trim((string) $image);
+    return (bool) preg_match('#^assets/products/[a-z0-9][a-z0-9-]{0,59}\.(jpg|jpeg|png|webp)$#', $image)
+        || (bool) preg_match('#^uploads/products/[a-f0-9]{32}\.(jpg|png|webp)$#', $image);
+}
+
 /** Validate a stored image value and confirm the file still exists. */
 function product_image_path(?string $image): ?string {
     $image = trim((string) $image);
-    if (!preg_match('#^uploads/products/[a-f0-9]{32}\.(jpg|png|webp)$#', $image)) {
+    if (!valid_product_image_path($image)) {
         return null;
     }
     return is_file(__DIR__ . '/../' . $image) ? $image : null;
 }
 
-/** Delete a stored product image; ignores anything outside uploads/products. */
+/** Delete a stored product image; ignores anything outside the two folders. */
 function delete_product_image(?string $image): void {
     $image = trim((string) $image);
-    if (!preg_match('#^uploads/products/[a-f0-9]{32}\.(jpg|png|webp)$#', $image)) {
+    if (!valid_product_image_path($image)) {
         return;
     }
     $path = __DIR__ . '/../' . $image;

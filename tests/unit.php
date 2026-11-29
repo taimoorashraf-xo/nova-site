@@ -157,6 +157,10 @@ try {
 $runner->same(null, product_image_path('../data/shop.sqlite'), 'product_image_path() rejects path traversal');
 $runner->same(null, product_image_path('uploads/products/' . str_repeat('a', 32) . '.png'), 'product_image_path() ignores missing files');
 $runner->same(null, product_image_path(null), 'product_image_path() handles an empty value');
+$runner->same(null, product_image_path('assets/products/../data/shop.sqlite'), 'product_image_path() rejects asset traversal');
+$runner->same(null, product_image_path('assets/products/UPPER.jpg'), 'product_image_path() rejects unexpected asset names');
+$runner->same(null, product_image_path('assets/products/nested/file.jpg'), 'product_image_path() rejects nested asset paths');
+$runner->same('assets/products/orbit-hoodie.jpg', product_image_path('assets/products/orbit-hoodie.jpg'), 'product_image_path() accepts curated demo images');
 delete_product_image('../../etc/passwd');
 $runner->check(true, 'delete_product_image() ignores paths outside uploads');
 
