@@ -18,6 +18,7 @@
     </nav>
     <div class="nav-actions">
       <?php if (current_customer($db)): ?>
+        <a href="account.php">Account</a>
         <a href="logout.php">Logout</a>
       <?php else: ?>
         <a href="login.php">Login</a>

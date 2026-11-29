@@ -136,6 +136,39 @@ function require_customer_login() {
     if (empty($_SESSION['customer_id'])) redirect('login.php');
 }
 
+/**
+ * Validate the optional contact fields shared by signup, checkout and the
+ * account page. Empty strings are allowed and stored as NULL.
+ */
+function customer_contact(array $source): array {
+    $phone = trim((string) ($source['phone'] ?? ''));
+    $address = trim((string) ($source['address'] ?? ''));
+    $city = trim((string) ($source['city'] ?? ''));
+
+    if (text_length($phone) > 40) {
+        throw new UserFacingException('Phone number is too long (40 characters max).');
+    }
+    if (text_length($address) > 255) {
+        throw new UserFacingException('Address is too long (255 characters max).');
+    }
+    if (text_length($city) > 120) {
+        throw new UserFacingException('City is too long (120 characters max).');
+    }
+
+    return ['phone' => $phone, 'address' => $address, 'city' => $city];
+}
+
+/** Store contact details so the next checkout is pre-filled. */
+function save_customer_contact(PDO $db, int $customerId, array $contact): void {
+    $stmt = $db->prepare("UPDATE customers SET phone = ?, address = ?, city = ? WHERE id = ?");
+    $stmt->execute([
+        ($contact['phone'] ?? '') === '' ? null : $contact['phone'],
+        ($contact['address'] ?? '') === '' ? null : $contact['address'],
+        ($contact['city'] ?? '') === '' ? null : $contact['city'],
+        $customerId,
+    ]);
+}
+
 // ---------- Admin auth ----------
 function current_admin(PDO $db) {
     if (empty($_SESSION['admin_id'])) return null;

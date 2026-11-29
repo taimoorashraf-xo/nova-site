@@ -67,10 +67,18 @@ $r = $alice->post('/signup.php', [
     'csrf_token' => $csrf,
     'name' => 'Alice Tester',
     'email' => TEST_CUSTOMER_EMAIL,
+    'phone' => '03001112222',
+    'address' => '7 Start Street',
+    'city' => 'Islamabad',
     'password' => TEST_CUSTOMER_PASSWORD,
     'password_confirm' => TEST_CUSTOMER_PASSWORD,
 ], false);
 $runner->same(302, $r['status'], 'valid signup redirects');
+
+$r = $alice->get('/account.php');
+$runner->same(200, $r['status'], 'account page responds after signup');
+$runner->contains($r['body'], 'Islamabad', 'signup stores the city');
+$runner->contains($r['body'], '03001112222', 'signup stores the phone number');
 
 $r = $alice->get('/');
 $runner->contains($r['body'], 'Logout', 'signed-in visitor sees a logout link');
@@ -112,6 +120,22 @@ $r = $bob->post('/signup.php', [
 ], false);
 $runner->same(302, $r['status'], 'second customer can register');
 
+$r = $bob->get('/account.php');
+$runner->same(200, $r['status'], 'second customer can open their account page');
+$runner->contains($r['body'], 'Bob Tester', 'account page shows the signed-in customer');
+
+$csrf = Http::csrf($r['body']);
+$r = $bob->post('/account.php', [
+    'csrf_token' => $csrf,
+    'form' => 'profile',
+    'name' => 'Bob Tester',
+    'email' => TEST_CUSTOMER_EMAIL,
+    'phone' => '',
+    'address' => '',
+    'city' => '',
+]);
+$runner->contains($r['body'], 'already uses that email', 'account update refuses another customer’s email');
+
 // ---------- checkout ----------
 $r = $alice->get('/product.php?id=1');
 $csrf = Http::csrf($r['body']);
@@ -142,6 +166,63 @@ $runner->contains($r['body'], 'Order placed', 'order history confirms the order'
 $r = $alice->get('/product.php?id=1');
 $runner->contains($r['body'], '11 in stock', 'checkout deducted stock');
 
+$r = $alice->get('/account.php');
+$runner->contains($r['body'], '12 Audit Lane', 'checkout saves the shipping address');
+$runner->contains($r['body'], 'Lahore', 'checkout saves the shipping city');
+$runner->contains($r['body'], '03001234567', 'checkout saves the phone number');
+$csrf = Http::csrf($r['body']);
+
+$r = $alice->post('/account.php', [
+    'csrf_token' => $csrf,
+    'form' => 'profile',
+    'name' => 'Alice Verified',
+    'email' => TEST_CUSTOMER_EMAIL,
+    'phone' => '03009998888',
+    'address' => '99 Verified Road',
+    'city' => 'Karachi',
+], false);
+$runner->same(302, $r['status'], 'customer can update profile details');
+
+$r = $alice->get('/account.php');
+$runner->contains($r['body'], 'Alice Verified', 'updated name is shown');
+$runner->contains($r['body'], '99 Verified Road', 'updated address is shown');
+$runner->contains($r['body'], 'Karachi', 'updated city is shown');
+$csrf = Http::csrf($r['body']);
+
+$r = $alice->post('/account.php', [
+    'csrf_token' => $csrf,
+    'form' => 'password',
+    'current_password' => 'not-the-password',
+    'password' => 'NewCustomerPass1',
+    'password_confirm' => 'NewCustomerPass1',
+]);
+$runner->contains($r['body'], 'current password is incorrect', 'password change verifies the current password');
+
+$csrf = Http::csrf($r['body']);
+$r = $alice->post('/account.php', [
+    'csrf_token' => $csrf,
+    'form' => 'password',
+    'current_password' => TEST_CUSTOMER_PASSWORD,
+    'password' => 'NewCustomerPass1',
+    'password_confirm' => 'NewCustomerPass1',
+], false);
+$runner->same(302, $r['status'], 'password change redirects on success');
+$r = $alice->get('/account.php');
+$runner->contains($r['body'], 'password has been updated', 'password change confirms success');
+
+$relogin = new Http(TEST_BASE, TEST_RUN_DIR . '/jar-relogin.txt');
+$r = $relogin->get('/login.php');
+$csrf = Http::csrf($r['body']);
+$r = $relogin->post('/login.php', [
+    'csrf_token' => $csrf,
+    'email' => TEST_CUSTOMER_EMAIL,
+    'password' => 'NewCustomerPass1',
+], false);
+$runner->same(302, $r['status'], 'customer can log in with the new password');
+
+$r = $guest->get('/account.php', false);
+$runner->same(302, $r['status'], 'account page requires a signed-in customer');
+
 // customers cannot read admin pages
 $r = $alice->get('/admin/dashboard.php', false);
 $runner->same(302, $r['status'], 'customer is refused the admin dashboard');
@@ -170,6 +251,9 @@ $r = $admin->get('/admin/dashboard.php');
 $runner->same(200, $r['status'], 'dashboard responds after setup');
 $runner->contains($r['body'], 'Total sales', 'dashboard shows sales totals');
 $runner->contains($r['body'], 'Recent orders', 'dashboard lists recent orders');
+
+$r = $admin->get('/admin/customers.php');
+$runner->contains($r['body'], 'Karachi', 'admin customers list shows saved contact details');
 
 $r = $guest->get('/admin/setup.php', false);
 $runner->same(302, $r['status'], 'setup is disabled once an administrator exists');

@@ -57,6 +57,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $itemStmt->execute([$orderId, $it['product']['id'], $it['product']['name'], round((float) $it['product']['price'], 2), $it['qty']]);
             }
 
+            // Remember the delivery details so the next checkout is pre-filled.
+            save_customer_contact($db, (int) $customer['id'], [
+                'phone' => $phone,
+                'address' => $address,
+                'city' => $city,
+            ]);
+
             $db->commit();
             unset($_SESSION['cart']);
             redirect('orders.php?placed=1');
