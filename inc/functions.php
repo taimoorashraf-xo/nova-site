@@ -111,12 +111,6 @@ function csrf_verify() {
     }
 }
 
-function require_csrf() {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        csrf_verify();
-    }
-}
-
 // ---------- Logout links ----------
 // Logging out changes state, so the link carries a per-session token that is
 // verified before the session is cleared. Separate scopes keep a customer
