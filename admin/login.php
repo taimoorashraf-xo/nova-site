@@ -40,23 +40,45 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Login | NOVA Admin</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
-<div style="max-width:380px;margin:120px auto;padding:30px;border:1px solid #e3e1da">
-  <h2 style="font-family:'Space Grotesk'">NOVA Admin</h2>
-  <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
-  <form method="post" style="display:flex;flex-direction:column;gap:12px">
-    <?= csrf_field() ?>
-    <label for="admin-email">Email</label>
-    <input id="admin-email" name="email" type="email" required maxlength="190" style="padding:10px;border:1px solid #ccc">
-    <label for="admin-password">Password</label>
-    <input id="admin-password" name="password" type="password" required style="padding:10px;border:1px solid #ccc">
-    <button class="btn" type="submit">Log in</button>
-  </form>
+<div class="admin-auth">
+  <aside class="admin-auth-brand">
+    <a class="brand" href="../index.php">
+      <span class="brand-word">NOVA</span>
+      <small>Admin panel</small>
+    </a>
+    <div>
+      <p class="eyebrow" style="color:#8e887b">Operations / Access</p>
+      <h1>The store,<br><em>in order.</em></h1>
+      <p>Manage the catalogue, follow orders and keep the shelves accurate &mdash; all from one place.</p>
+    </div>
+    <p class="mono" style="color:#8e887b">SS/26 &middot; Demo administration</p>
+  </aside>
+
+  <div class="admin-auth-main">
+    <div class="login-card">
+      <h1>Log in</h1>
+      <p class="sub">Administrator access to the NOVA catalogue and orders.</p>
+      <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
+      <form method="post">
+        <?= csrf_field() ?>
+        <label class="field" for="admin-email"><span>Email</span>
+          <input id="admin-email" name="email" type="email" placeholder="you@example.com" required maxlength="190" autocomplete="username">
+        </label>
+        <label class="field" for="admin-password"><span>Password</span>
+          <input id="admin-password" name="password" type="password" placeholder="Your password" required autocomplete="current-password">
+        </label>
+        <button class="btn btn-dark" type="submit">Log in &rarr;</button>
+      </form>
+      <p class="muted-note">Demo administration &middot; <a href="../index.php">Back to the store</a></p>
+    </div>
+  </div>
 </div>
 </body>
 </html>

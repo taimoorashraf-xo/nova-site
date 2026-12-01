@@ -55,34 +55,50 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Set up administrator | NOVA Admin</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
-<div class="login-page">
-  <div class="login-card">
-    <p class="brand">NOVA<span>.</span><small>Admin Panel</small></p>
-    <h1>Create administrator</h1>
-    <p class="muted">This one-time setup is only available before the first administrator account exists.</p>
-    <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
-    <form method="post">
-      <?= csrf_field() ?>
-      <label class="field">Name
-        <input name="name" value="<?= e($name) ?>" required maxlength="120">
-      </label>
-      <label class="field">Email
-        <input name="email" type="email" value="<?= e($email) ?>" required maxlength="190">
-      </label>
-      <label class="field">Password
-        <input name="password" type="password" required minlength="8">
-      </label>
-      <label class="field">Confirm password
-        <input name="password_confirm" type="password" required minlength="8">
-      </label>
-      <button class="btn" type="submit">Create account</button>
-    </form>
+<div class="admin-auth">
+  <aside class="admin-auth-brand">
+    <a class="brand" href="../index.php">
+      <span class="brand-word">NOVA</span>
+      <small>First-run setup</small>
+    </a>
+    <div>
+      <p class="eyebrow" style="color:#8e887b">Operations / Setup</p>
+      <h1>Open the<br><em>back office.</em></h1>
+      <p>This one-time step creates the first administrator account. It disappears as soon as one exists.</p>
+    </div>
+    <p class="mono" style="color:#8e887b">SS/26 &middot; Demo administration</p>
+  </aside>
+
+  <div class="admin-auth-main">
+    <div class="login-card">
+      <h1>Create administrator</h1>
+      <p class="sub">This page is only available before the first administrator exists.</p>
+      <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
+      <form method="post">
+        <?= csrf_field() ?>
+        <label class="field" for="setup-name"><span>Name</span>
+          <input id="setup-name" name="name" value="<?= e($name) ?>" placeholder="Your name" required maxlength="120">
+        </label>
+        <label class="field" for="setup-email"><span>Email</span>
+          <input id="setup-email" name="email" type="email" value="<?= e($email) ?>" placeholder="you@example.com" required maxlength="190">
+        </label>
+        <label class="field" for="setup-password"><span>Password</span>
+          <input id="setup-password" name="password" type="password" placeholder="At least 8 characters" required minlength="8">
+        </label>
+        <label class="field" for="setup-confirm"><span>Confirm password</span>
+          <input id="setup-confirm" name="password_confirm" type="password" placeholder="Repeat password" required minlength="8">
+        </label>
+        <button class="btn btn-dark" type="submit">Create account &rarr;</button>
+      </form>
+      <p class="muted-note">First administrator &middot; <a href="../index.php">Back to the store</a></p>
+    </div>
   </div>
 </div>
 </body>

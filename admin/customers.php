@@ -40,7 +40,7 @@ $customers = $listStmt->fetchAll();
 require __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-head"><div><p class="eyebrow">PEOPLE</p><h1>Customers</h1></div></div>
+<div class="page-head"><div><p class="eyebrow">People / 05</p><h1>Customers</h1></div></div>
 
 <form method="get" class="filters">
   <label class="grow">Search

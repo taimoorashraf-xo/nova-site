@@ -36,19 +36,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 require __DIR__ . '/partials/header.php';
 ?>
-<section class="section">
-  <div class="container" style="max-width:420px">
-    <h2 style="font-family:'Space Grotesk'">Log in</h2>
-    <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
-    <form method="post" style="display:flex;flex-direction:column;gap:12px">
-      <?= csrf_field() ?>
-      <label for="login-email">Email</label>
-      <input id="login-email" name="email" type="email" required maxlength="190" style="padding:10px;border:1px solid #ccc">
-      <label for="login-password">Password</label>
-      <input id="login-password" name="password" type="password" required style="padding:10px;border:1px solid #ccc">
-      <button class="btn btn-dark" type="submit">Log in</button>
-    </form>
-    <p style="margin-top:16px;font-size:14px">No account? <a class="text-link" href="signup.php">Sign up</a></p>
+
+<section class="auth">
+  <aside class="auth-aside">
+    <span class="logo-word">NOVA</span>
+    <div>
+      <p class="eyebrow" style="color:#8e887b">Members / 01</p>
+      <h1>Good to see<br><em>you again.</em></h1>
+      <p>Sign in to keep your delivery details, follow your orders and move through checkout faster.</p>
+    </div>
+    <p class="mono">SS/26 &middot; Cash on delivery</p>
+  </aside>
+
+  <div class="auth-main">
+    <div class="auth-card">
+      <h2>Log in</h2>
+      <p class="sub">Enter the email and password you signed up with.</p>
+      <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
+      <form method="post">
+        <?= csrf_field() ?>
+        <label class="field" for="login-email"><span>Email</span>
+          <input id="login-email" name="email" type="email" placeholder="you@example.com" required maxlength="190" autocomplete="email">
+        </label>
+        <label class="field" for="login-password"><span>Password</span>
+          <input id="login-password" name="password" type="password" placeholder="Your password" required autocomplete="current-password">
+        </label>
+        <button class="btn btn-dark" type="submit">Log in &rarr;</button>
+      </form>
+      <div class="auth-switch">No account? <a href="signup.php">Create one</a></div>
+    </div>
   </div>
 </section>
+
 <?php require __DIR__ . '/partials/footer.php'; ?>

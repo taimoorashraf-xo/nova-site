@@ -204,7 +204,7 @@ $form['image'] = $editing['image'] ?? null;
 require __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-head"><div><p class="eyebrow">CATALOG</p><h1>Products</h1></div></div>
+<div class="page-head"><div><p class="eyebrow">Catalogue / 03</p><h1>Products</h1></div></div>
 
 <h3><?= $form['id'] ? 'Edit product' : 'Add product' ?></h3>
 <form method="post" enctype="multipart/form-data" class="form-grid" style="max-width:800px;margin-bottom:30px">

@@ -19,45 +19,77 @@ require __DIR__ . '/partials/header.php';
 ?>
 
 <div class="page-head">
-  <div><p class="eyebrow">OVERVIEW</p><h1>Dashboard</h1></div>
+  <div><p class="eyebrow">Overview / 01</p><h1>Dashboard</h1></div>
+  <div class="head-actions">
+    <a class="btn btn-sm" href="products.php">Manage catalogue</a>
+    <a class="btn btn-dark btn-sm" href="orders.php">View orders</a>
+  </div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:20px 0">
-  <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Total sales</p><p style="font-size:24px;font-weight:700"><?= money($totalSales) ?></p></div>
-  <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Orders</p><p style="font-size:24px;font-weight:700"><?= $totalOrders ?></p></div>
-  <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Products</p><p style="font-size:24px;font-weight:700"><?= $totalProducts ?></p></div>
-  <div style="border:1px solid #e3e1da;padding:18px"><p style="color:#888;font-size:13px">Customers</p><p style="font-size:24px;font-weight:700"><?= $totalCustomers ?></p></div>
+<div class="stat-grid">
+  <div class="stat">
+    <p class="stat-label">Total sales</p>
+    <p class="stat-value"><?= money($totalSales) ?></p>
+    <p class="stat-note">Excluding cancelled</p>
+  </div>
+  <div class="stat">
+    <p class="stat-label">Orders</p>
+    <p class="stat-value"><?= $totalOrders ?></p>
+    <p class="stat-note">All statuses</p>
+  </div>
+  <div class="stat">
+    <p class="stat-label">Products</p>
+    <p class="stat-value"><?= $totalProducts ?></p>
+    <p class="stat-note">In the catalogue</p>
+  </div>
+  <div class="stat">
+    <p class="stat-label">Customers</p>
+    <p class="stat-value"><?= $totalCustomers ?></p>
+    <p class="stat-note">Registered accounts</p>
+  </div>
 </div>
-<p class="muted" style="font-size:12px;margin:-10px 0 24px">Sales exclude cancelled orders; the order count includes every order, cancelled or not.</p>
 
-<h3>Needs attention (low stock)</h3>
-<?php if (!$lowStock): ?><p style="color:#888">Nothing low on stock.</p><?php endif; ?>
-<ul>
-  <?php foreach ($lowStock as $p): ?>
-    <li><?= e($p['name']) ?> &mdash; <?= $p['stock'] ?> left</li>
-  <?php endforeach; ?>
-</ul>
+<div class="grid-eq">
+  <section class="card">
+    <h2>Needs attention</h2>
+    <p class="mono muted" style="margin:-8px 0 14px">Low stock &mdash; 3 or fewer</p>
+    <?php if (!$lowStock): ?>
+      <p class="muted" style="margin:0">Nothing low on stock.</p>
+    <?php else: ?>
+      <ul class="attention-list">
+        <?php foreach ($lowStock as $p): ?>
+          <li>
+            <span><?= e($p['name']) ?></span>
+            <span class="count"><?= (int) $p['stock'] === 0 ? 'Out of stock' : (int) $p['stock'] . ' left' ?></span>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
 
-<h3>Recent orders</h3>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>#</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
-    </thead>
-    <tbody>
-      <?php if (!$recentOrders): ?>
-        <tr class="empty-row"><td colspan="4">No orders yet.</td></tr>
-      <?php endif; ?>
-      <?php foreach ($recentOrders as $o): ?>
-        <tr>
-          <td>#<?= (int) $o['id'] ?></td>
-          <td><?= e($o['customer_name'] ?? 'Guest') ?></td>
-          <td><?= e(ucfirst($o['status'])) ?></td>
-          <td class="num"><?= money($o['total']) ?></td>
-        </tr>
-      <?php endforeach; ?>
-    </tbody>
-  </table>
+  <section class="card">
+    <h2>Recent orders</h2>
+    <div class="table-wrap">
+      <table class="recent-orders">
+        <thead>
+          <tr><th>#</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
+        </thead>
+        <tbody>
+          <?php if (!$recentOrders): ?>
+            <tr class="empty-row"><td colspan="4">No orders yet.</td></tr>
+          <?php endif; ?>
+          <?php foreach ($recentOrders as $o): ?>
+            <tr>
+              <td class="mono">#<?= (int) $o['id'] ?></td>
+              <td><?= e($o['customer_name'] ?? 'Guest') ?></td>
+              <td><span class="badge status-<?= e((string) $o['status']) ?>"><?= e(ucfirst($o['status'])) ?></span></td>
+              <td class="num"><?= money($o['total']) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

@@ -74,30 +74,55 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 require __DIR__ . '/partials/header.php';
 ?>
-<section class="section">
-  <div class="container" style="max-width:460px">
-    <h2 style="font-family:'Space Grotesk'">Create account</h2>
-    <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
-    <form method="post" style="display:flex;flex-direction:column;gap:12px">
-      <?= csrf_field() ?>
-      <label for="signup-name">Full name</label>
-      <input id="signup-name" name="name" value="<?= e($name) ?>" required maxlength="120" style="padding:10px;border:1px solid #ccc">
-      <label for="signup-email">Email</label>
-      <input id="signup-email" name="email" type="email" value="<?= e($email) ?>" required maxlength="190" style="padding:10px;border:1px solid #ccc">
-      <p style="margin:6px 0 0;font-size:13px;color:#888">Delivery details (optional, can be added later)</p>
-      <label for="signup-phone">Phone</label>
-      <input id="signup-phone" name="phone" value="<?= e($phone) ?>" maxlength="40" style="padding:10px;border:1px solid #ccc">
-      <label for="signup-address">Address</label>
-      <input id="signup-address" name="address" value="<?= e($address) ?>" maxlength="255" style="padding:10px;border:1px solid #ccc">
-      <label for="signup-city">City</label>
-      <input id="signup-city" name="city" value="<?= e($city) ?>" maxlength="120" style="padding:10px;border:1px solid #ccc">
-      <label for="signup-password">Password</label>
-      <input id="signup-password" name="password" type="password" required minlength="8" style="padding:10px;border:1px solid #ccc">
-      <label for="signup-confirm">Confirm password</label>
-      <input id="signup-confirm" name="password_confirm" type="password" required minlength="8" style="padding:10px;border:1px solid #ccc">
-      <button class="btn btn-dark" type="submit">Sign up</button>
-    </form>
-    <p style="margin-top:16px;font-size:14px">Already have an account? <a class="text-link" href="login.php">Log in</a></p>
+
+<section class="auth">
+  <aside class="auth-aside">
+    <span class="logo-word">NOVA</span>
+    <div>
+      <p class="eyebrow" style="color:#8e887b">Members / 02</p>
+      <h1>Join the<br><em>catalogue.</em></h1>
+      <p>Create an account to save delivery details, keep a record of every order and check out in seconds.</p>
+    </div>
+    <p class="mono">SS/26 &middot; Cash on delivery</p>
+  </aside>
+
+  <div class="auth-main">
+    <div class="auth-card">
+      <h2>Create account</h2>
+      <p class="sub">Delivery details are optional now and can be added later.</p>
+      <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
+      <form method="post">
+        <?= csrf_field() ?>
+        <label class="field" for="signup-name"><span>Full name</span>
+          <input id="signup-name" name="name" value="<?= e($name) ?>" placeholder="Your full name" required maxlength="120" autocomplete="name">
+        </label>
+        <label class="field" for="signup-email"><span>Email</span>
+          <input id="signup-email" name="email" type="email" value="<?= e($email) ?>" placeholder="you@example.com" required maxlength="190" autocomplete="email">
+        </label>
+        <div class="field-row">
+          <label class="field" for="signup-phone"><span>Phone (optional)</span>
+            <input id="signup-phone" name="phone" value="<?= e($phone) ?>" placeholder="03xx xxxxxxx" maxlength="40" autocomplete="tel">
+          </label>
+          <label class="field" for="signup-city"><span>City (optional)</span>
+            <input id="signup-city" name="city" value="<?= e($city) ?>" placeholder="Lahore" maxlength="120" autocomplete="address-level2">
+          </label>
+        </div>
+        <label class="field" for="signup-address"><span>Address (optional)</span>
+          <input id="signup-address" name="address" value="<?= e($address) ?>" placeholder="House, street, area" maxlength="255" autocomplete="street-address">
+        </label>
+        <div class="field-row">
+          <label class="field" for="signup-password"><span>Password</span>
+            <input id="signup-password" name="password" type="password" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
+          </label>
+          <label class="field" for="signup-confirm"><span>Confirm password</span>
+            <input id="signup-confirm" name="password_confirm" type="password" placeholder="Repeat password" required minlength="8" autocomplete="new-password">
+          </label>
+        </div>
+        <button class="btn btn-dark" type="submit">Create account &rarr;</button>
+      </form>
+      <div class="auth-switch">Already have an account? <a href="login.php">Log in</a></div>
+    </div>
   </div>
 </section>
+
 <?php require __DIR__ . '/partials/footer.php'; ?>

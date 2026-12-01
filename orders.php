@@ -13,33 +13,61 @@ $orders = $stmt->fetchAll();
 
 $itemStmt = $db->prepare("SELECT * FROM order_items WHERE order_id = ?");
 
+$statusClass = static function (string $status): string {
+    $known = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+    return 'status-tag status-tag--' . (in_array($status, $known, true) ? $status : 'pending');
+};
+
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">Account / Orders</p>
+      <h1>Your orders</h1>
+      <p class="lede">Every order you have placed with NOVA, newest first.</p>
+    </div>
+    <div class="page-intro-meta">
+      <strong><?= count($orders) ?></strong>
+      <?= count($orders) === 1 ? 'order' : 'orders' ?> placed
+    </div>
+  </div>
+</section>
+
+<section class="section section--flush">
   <div class="container">
-    <h2 style="font-family:'Space Grotesk'">Your orders</h2>
-    <?php if (!empty($_GET['placed'])): ?><p style="color:#2a7">Order placed.</p><?php endif; ?>
+    <?php if (!empty($_GET['placed'])): ?><p class="form-success">Order placed. Thank you &mdash; we will confirm it shortly.</p><?php endif; ?>
 
     <?php if (!$orders): ?>
-      <p>No orders yet. <a class="text-link" href="products.php">Go shop &rarr;</a></p>
-    <?php endif; ?>
-
-    <?php foreach ($orders as $o): $itemStmt->execute([$o['id']]); $items = $itemStmt->fetchAll(); ?>
-      <div style="border:1px solid #eee;padding:18px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;font-weight:700">
-          <span>Order #<?= (int) $o['id'] ?> &middot; <?= e(ucfirst($o['status'])) ?></span>
-          <span><?= money($o['total']) ?></span>
-        </div>
-        <p style="color:#888;font-size:13px;margin:4px 0 10px"><?= e(format_datetime($o['created_at'])) ?></p>
-        <ul style="margin:0;padding-left:18px;color:#555;font-size:14px">
-          <?php foreach ($items as $it): ?>
-            <li><?= e($it['product_name']) ?> &times; <?= (int) $it['quantity'] ?></li>
-          <?php endforeach; ?>
-        </ul>
-        <p style="margin:12px 0 0"><a class="text-link" href="order.php?id=<?= (int) $o['id'] ?>">View order details &rarr;</a></p>
+      <div class="empty-state">
+        <h2>No orders yet.</h2>
+        <p>When you place an order it will appear here with its delivery details and status.</p>
+        <a class="btn btn-dark" href="products.php">Shop the collection &rarr;</a>
       </div>
-    <?php endforeach; ?>
+    <?php else: ?>
+      <div class="order-list">
+        <?php foreach ($orders as $o): $itemStmt->execute([$o['id']]); $items = $itemStmt->fetchAll(); ?>
+          <article class="order-card">
+            <div>
+              <h2 class="order-number">Order #<?= (int) $o['id'] ?></h2>
+              <p class="order-date"><?= e(format_datetime($o['created_at'])) ?></p>
+              <ul class="order-items">
+                <?php foreach ($items as $it): ?>
+                  <li><?= e($it['product_name']) ?> <span class="qty">&times; <?= (int) $it['quantity'] ?></span></li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+            <div class="order-side">
+              <span class="<?= e($statusClass((string) $o['status'])) ?>"><?= e(ucfirst($o['status'])) ?></span>
+              <p class="order-total" style="margin:0"><?= money($o['total']) ?></p>
+              <span class="mono muted"><?= count($items) ?> <?= count($items) === 1 ? 'piece' : 'pieces' ?></span>
+              <a class="text-link" href="order.php?id=<?= (int) $o['id'] ?>">View order details &rarr;</a>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
 

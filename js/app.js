@@ -1,4 +1,6 @@
 (function () {
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   // Destructive forms opt into a confirmation with data-confirm, which keeps
   // inline event handlers (and their CSP exemptions) out of the markup.
   document.addEventListener('submit', function (event) {
@@ -9,6 +11,47 @@
       event.preventDefault();
     }
   });
+
+  if (!reduceMotion) {
+    // Scroll reveal: only elements that start below the fold are hidden and
+    // observed, so nothing visible on load ever flashes.
+    if ('IntersectionObserver' in window) {
+      var revealTargets = document.querySelectorAll(
+        '.product-card, .index-row, .order-card, .panel, .card, .stat, .section-head, .page-intro, .detail-info, .cart-row, .summary-item'
+      );
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+
+      revealTargets.forEach(function (el) {
+        if (el.getBoundingClientRect().top > window.innerHeight * 0.92) {
+          el.classList.add('reveal');
+          observer.observe(el);
+        }
+      });
+    }
+
+    // Compact the masthead once the page is scrolled.
+    var header = document.querySelector('.site-header');
+    if (header) {
+      var ticking = false;
+      var syncHeader = function () {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+          header.classList.toggle('is-scrolled', window.scrollY > 10);
+          ticking = false;
+        });
+      };
+      window.addEventListener('scroll', syncHeader, { passive: true });
+      syncHeader();
+    }
+  }
 
   var toggles = document.querySelectorAll('[data-nav-toggle]');
   if (!toggles.length) return;
@@ -31,7 +74,7 @@
     if (!document.body.classList.contains('nav-open')) return;
     if (event.target.closest('[data-nav-toggle]')) return;
     if (event.target.closest('.sidebar')) return;
-    if (event.target.closest('.nav nav')) return;
+    if (event.target.closest('.main-nav')) return;
     setOpen(false);
   });
 

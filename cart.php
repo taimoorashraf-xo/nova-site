@@ -30,40 +30,82 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $notices = cart_notices($db);
 $items = cart_items($db);
 $total = cart_total($db);
+$cartCount = cart_count($db);
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
-  <div class="container">
-    <h2 style="font-family:'Space Grotesk'">Your cart</h2>
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">Bag / 01</p>
+      <h1>Your cart</h1>
+      <p class="lede">Review your pieces, adjust quantities, then continue to delivery details.</p>
+    </div>
+    <div class="page-intro-meta">
+      <strong><?= (int) $cartCount ?></strong>
+      <?= $cartCount === 1 ? 'item' : 'items' ?> selected
+    </div>
+  </div>
+</section>
 
+<section class="section section--flush">
+  <div class="container">
     <?php foreach ($notices as $notice): ?>
-      <p style="background:#fff8e1;border:1px solid #f0e0b0;padding:10px 14px;margin:0 0 16px"><?= e($notice) ?></p>
+      <p class="notice"><?= e($notice) ?></p>
     <?php endforeach; ?>
 
     <?php if (!$items): ?>
-      <p>Your cart is empty. <a class="text-link" href="products.php">Go shop &rarr;</a></p>
+      <div class="empty-state">
+        <h2>Your cart is empty.</h2>
+        <p>Start with the current edit &mdash; hoodies, tees, outerwear and accessories.</p>
+        <a class="btn btn-dark" href="products.php">Shop the collection &rarr;</a>
+      </div>
     <?php else: ?>
-      <form method="post">
-        <?= csrf_field() ?>
-        <div class="table-wrap">
-          <table style="width:100%;border-collapse:collapse;margin:20px 0">
-            <?php foreach ($items as $it): $p = $it['product']; ?>
-              <tr style="border-bottom:1px solid #eee">
-                <td style="padding:12px 0"><?= e($p['name']) ?></td>
-                <td style="padding:12px 0"><?= money($p['price']) ?></td>
-                <td style="padding:12px 0"><input type="number" name="qty[<?= (int) $p['id'] ?>]" value="<?= (int) $it['qty'] ?>" min="1" max="<?= (int) $p['stock'] ?>" style="width:60px;padding:6px;border:1px solid #ccc"></td>
-                <td style="padding:12px 0"><?= money($it['subtotal']) ?></td>
-                <td style="padding:12px 0"><button class="mini-btn" type="submit" name="remove" value="<?= (int) $p['id'] ?>">Remove</button></td>
-              </tr>
-            <?php endforeach; ?>
-          </table>
+      <div class="cart-layout">
+        <div>
+          <form method="post">
+            <?= csrf_field() ?>
+            <div class="cart-list">
+              <?php foreach ($items as $it): $p = $it['product']; $image = product_image_path($p['image'] ?? null); ?>
+                <div class="cart-row">
+                  <a class="cart-thumb tone-<?= (int) $p['tone'] ?>" href="product.php?id=<?= (int) $p['id'] ?>">
+                    <?php if ($image): ?>
+                      <img src="<?= e($image) ?>" alt="<?= e($p['name']) ?>">
+                    <?php else: ?>
+                      <span class="letter"><?= e($p['letter']) ?></span>
+                    <?php endif; ?>
+                  </a>
+                  <div class="cart-detail">
+                    <p class="cart-cat">NOVA &middot; SS/26</p>
+                    <h2 class="cart-name"><a href="product.php?id=<?= (int) $p['id'] ?>"><?= e($p['name']) ?></a></h2>
+                    <p class="cart-cat"><?= money($p['price']) ?> each</p>
+                  </div>
+                  <div class="cart-qty">
+                    <label class="mono" for="qty-<?= (int) $p['id'] ?>" style="display:block;margin-bottom:5px;font-size:8px;color:#706a5f">Qty</label>
+                    <input id="qty-<?= (int) $p['id'] ?>" type="number" name="qty[<?= (int) $p['id'] ?>]" value="<?= (int) $it['qty'] ?>" min="1" max="<?= (int) $p['stock'] ?>" aria-label="Quantity for <?= e($p['name']) ?>">
+                  </div>
+                  <div class="cart-line"><?= money($it['subtotal']) ?></div>
+                  <button class="cart-remove" type="submit" name="remove" value="<?= (int) $p['id'] ?>">Remove</button>
+                </div>
+              <?php endforeach; ?>
+            </div>
+            <div class="cart-actions">
+              <button class="btn btn-sm" type="submit">Update quantities</button>
+              <a class="text-link" href="products.php">Continue shopping</a>
+            </div>
+          </form>
         </div>
-        <button class="btn btn-light" type="submit">Update quantities</button>
-      </form>
 
-      <p style="font-size:18px;font-weight:700;margin-top:24px">Total: <?= money($total) ?></p>
-      <a class="btn btn-dark" href="checkout.php">Checkout</a>
+        <aside class="cart-summary">
+          <h2>Summary</h2>
+          <div class="summary-line"><span>Subtotal</span><span><?= money($total) ?></span></div>
+          <div class="summary-line"><span>Delivery</span><span>Cash on delivery</span></div>
+          <div class="summary-total"><span>Total</span><span><?= money($total) ?></span></div>
+          <p class="summary-note">No online payment is taken. You pay in cash when your order arrives.</p>
+          <a class="btn btn-dark btn-block" href="checkout.php">Checkout &rarr;</a>
+          <p style="margin:14px 0 0"><a class="text-link" href="products.php">Keep browsing</a></p>
+        </aside>
+      </div>
     <?php endif; ?>
   </div>
 </section>

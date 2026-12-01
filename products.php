@@ -12,7 +12,7 @@ $q = trim((string) ($_GET['q'] ?? ''));
 $sort = (string) ($_GET['sort'] ?? '');
 
 // Search covers the product name, its description and its category name.
-$sql = "SELECT p.* FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE 1=1";
+$sql = "SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE 1=1";
 $params = [];
 if ($catId > 0) {
     $sql .= " AND p.category_id = ?";
@@ -48,32 +48,51 @@ $products = $stmt->fetchAll();
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
-  <div class="container">
-    <div class="section-heading">
-      <div><p class="eyebrow">THE COLLECTION</p><h2>All products</h2></div>
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">The collection</p>
+      <h1>All products</h1>
+      <p class="lede">Hoodies, tees, outerwear and accessories from the current edit. Every piece is in stock unless marked otherwise.</p>
     </div>
+    <div class="page-intro-meta">
+      <strong><?= count($products) ?></strong>
+      <?= count($products) === 1 ? 'piece shown' : 'pieces shown' ?>
+    </div>
+  </div>
+</section>
 
-    <form method="get" style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
-      <input type="text" name="q" value="<?= e($q) ?>" placeholder="Search products" style="padding:10px;border:1px solid #ccc;flex:1;min-width:200px">
-      <select name="category" style="padding:10px;border:1px solid #ccc" aria-label="Filter by category">
-        <option value="">All categories</option>
-        <?php foreach ($categories as $c): ?>
-          <option value="<?= (int) $c['id'] ?>" <?= $catId === (int) $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
-        <?php endforeach; ?>
-      </select>
-      <select name="sort" style="padding:10px;border:1px solid #ccc" aria-label="Sort products">
-        <?php foreach ($sortOptions as $value => $label): ?>
-          <option value="<?= e($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= e($label) ?></option>
-        <?php endforeach; ?>
-      </select>
-      <button class="btn btn-dark" type="submit">Filter</button>
+<section class="section section--flush">
+  <div class="container">
+    <form method="get" class="filter-bar">
+      <div class="field-inline filter-search">
+        <label for="filter-q">Search</label>
+        <input id="filter-q" type="text" name="q" value="<?= e($q) ?>" placeholder="Search the catalogue">
+      </div>
+      <div class="field-inline">
+        <label for="filter-category">Category</label>
+        <select id="filter-category" name="category">
+          <option value="">All categories</option>
+          <?php foreach ($categories as $c): ?>
+            <option value="<?= (int) $c['id'] ?>" <?= $catId === (int) $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field-inline">
+        <label for="filter-sort">Sort</label>
+        <select id="filter-sort" name="sort">
+          <?php foreach ($sortOptions as $value => $label): ?>
+            <option value="<?= e($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <button class="btn btn-dark btn-sm" type="submit">Filter</button>
     </form>
 
     <?php $activeId = $catId; $activeSlug = ''; require __DIR__ . '/partials/category-chips.php'; ?>
 
     <?php if (!$products): ?>
-      <p>No products match that search.</p>
+      <p class="result-note">No products match that search. <a class="text-link" href="products.php">Clear filters</a></p>
     <?php endif; ?>
 
     <?php require __DIR__ . '/partials/product-grid.php'; ?>

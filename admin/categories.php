@@ -89,14 +89,16 @@ if ($error !== '' && ($_POST['action'] ?? '') === 'save') {
 require __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-head"><div><p class="eyebrow">CATALOG</p><h1>Categories</h1></div></div>
+<div class="page-head"><div><p class="eyebrow">Catalogue / 04</p><h1>Categories</h1></div><div class="head-actions"><a class="btn btn-sm" href="products.php">Manage products</a></div></div>
 
-<form method="post" style="display:flex;gap:10px;max-width:500px;margin-bottom:30px">
+<form method="post" class="filters" style="max-width:560px">
   <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
   <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
-  <input name="name" placeholder="Category name" value="<?= e($form['name']) ?>" required maxlength="120" style="padding:10px;border:1px solid #ccc;flex:1">
-  <button class="btn" type="submit"><?= $form['id'] ? 'Save' : 'Add' ?></button>
+  <label class="grow">Category name
+    <input name="name" placeholder="e.g. Knitwear" value="<?= e($form['name']) ?>" required maxlength="120">
+  </label>
+  <button class="btn btn-sm" type="submit"><?= $form['id'] ? 'Save' : 'Add category' ?></button>
 </form>
 
 <div class="table-wrap">

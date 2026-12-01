@@ -19,13 +19,15 @@ require __DIR__ . '/partials/header.php';
 if (!$order) {
     http_response_code(404);
     ?>
-    <section class="section">
-      <div class="container" style="max-width:600px">
-        <p class="eyebrow">ORDER NOT FOUND</p>
-        <h2 style="font-family:'Space Grotesk'">We couldn't find that order</h2>
-        <p style="color:#666">It may belong to another account, or the link may be out of date.</p>
-        <a class="btn btn-dark" href="orders.php">Back to your orders</a>
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow">404 / Order not found</p>
+        <h1>We couldn't find <em>that order</em></h1>
+        <p class="lede">It may belong to another account, or the link may be out of date.</p>
       </div>
+    </section>
+    <section class="section section--flush">
+      <div class="container"><a class="btn btn-dark" href="orders.php">Back to your orders &rarr;</a></div>
     </section>
     <?php
     require __DIR__ . '/partials/footer.php';
@@ -37,60 +39,70 @@ $itemsStmt->execute([$order['id']]);
 $items = $itemsStmt->fetchAll();
 
 $status = (string) $order['status'];
+$knownStatuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+$statusClass = 'status-tag status-tag--' . (in_array($status, $knownStatuses, true) ? $status : 'pending');
 ?>
 
-<section class="section">
-  <div class="container" style="max-width:900px">
-    <p class="eyebrow">ORDER #<?= (int) $order['id'] ?></p>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:8px">
-      <h1 style="font-size:38px;letter-spacing:-1.5px;margin:0">Order details</h1>
-      <span style="display:inline-block;padding:6px 12px;border:1px solid #deddd8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px">
-        <?= e(ucfirst($status)) ?>
-      </span>
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">Order #<?= (int) $order['id'] ?> / <?= e(format_datetime($order['created_at'], 'Y')) ?></p>
+      <h1>Order details</h1>
+      <p class="lede">Placed <?= e(format_datetime($order['created_at'])) ?> &middot; <?= e(payment_label($order['payment_method'])) ?></p>
     </div>
-    <p style="color:#777;margin:0 0 28px">Placed <?= e(format_datetime($order['created_at'])) ?></p>
+    <div class="page-intro-meta">
+      <span class="<?= e($statusClass) ?>"><?= e(ucfirst($status)) ?></span>
+      <strong style="margin-top:10px"><?= money($order['total']) ?></strong>
+    </div>
+  </div>
+</section>
 
-    <div class="checkout-grid">
-      <div class="form-card">
+<section class="section section--flush">
+  <div class="container">
+    <div class="order-detail-grid">
+      <div class="panel">
         <h2>Items</h2>
         <div class="table-wrap">
-          <table style="width:100%;border-collapse:collapse">
+          <table class="order-table">
             <thead>
               <tr>
-                <th style="text-align:left;padding:8px 0;border-bottom:1px solid #eee">Product</th>
-                <th style="text-align:right;padding:8px 0;border-bottom:1px solid #eee">Qty</th>
-                <th style="text-align:right;padding:8px 0;border-bottom:1px solid #eee">Price</th>
-                <th style="text-align:right;padding:8px 0;border-bottom:1px solid #eee">Subtotal</th>
+                <th>Product</th>
+                <th class="num">Qty</th>
+                <th class="num">Price</th>
+                <th class="num">Subtotal</th>
               </tr>
             </thead>
             <tbody>
               <?php foreach ($items as $it): ?>
                 <tr>
-                  <td style="padding:10px 0;border-bottom:1px solid #f1efe9"><?= e($it['product_name']) ?></td>
-                  <td style="padding:10px 0;border-bottom:1px solid #f1efe9;text-align:right"><?= (int) $it['quantity'] ?></td>
-                  <td style="padding:10px 0;border-bottom:1px solid #f1efe9;text-align:right"><?= money($it['price']) ?></td>
-                  <td style="padding:10px 0;border-bottom:1px solid #f1efe9;text-align:right"><?= money(line_total($it['price'], (int) $it['quantity'])) ?></td>
+                  <td><?= e($it['product_name']) ?></td>
+                  <td class="num"><?= (int) $it['quantity'] ?></td>
+                  <td class="num"><?= money($it['price']) ?></td>
+                  <td class="num"><?= money(line_total($it['price'], (int) $it['quantity'])) ?></td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
         </div>
-        <p style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin:20px 0 0">
-          <span>Total</span><span><?= money($order['total']) ?></span>
-        </p>
+        <div class="order-total-row"><span>Total</span><span><?= money($order['total']) ?></span></div>
       </div>
 
-      <div class="form-card">
+      <aside class="panel delivery-block">
         <h2>Delivery</h2>
-        <p style="margin:0 0 4px;font-weight:700"><?= e($order['shipping_name'] ?? '—') ?></p>
-        <p style="margin:0 0 4px;color:#555"><?= e($order['shipping_address'] ?? '') ?></p>
-        <p style="margin:0 0 18px;color:#555"><?= e($order['shipping_city'] ?? '') ?></p>
-        <p style="margin:0 0 4px;color:#555"><strong>Phone:</strong> <?= e($order['shipping_phone'] ?? '—') ?></p>
-        <p style="margin:0;color:#555"><strong>Payment:</strong> <?= e(payment_label($order['payment_method'])) ?></p>
-      </div>
+        <p class="name"><?= e($order['shipping_name'] ?? '—') ?></p>
+        <p><?= e($order['shipping_address'] ?? '') ?></p>
+        <p><?= e($order['shipping_city'] ?? '') ?></p>
+        <dl style="margin:18px 0 0">
+          <dt>Phone</dt>
+          <dd><?= e($order['shipping_phone'] ?? '—') ?></dd>
+          <dt>Payment</dt>
+          <dd><?= e(payment_label($order['payment_method'])) ?></dd>
+          <dt>Status</dt>
+          <dd><?= e(ucfirst($status)) ?></dd>
+        </dl>
+        <p style="margin:22px 0 0"><a class="text-link" href="orders.php">&larr; Back to your orders</a></p>
+      </aside>
     </div>
-
-    <p style="margin-top:28px"><a class="text-link" href="orders.php">&larr; Back to your orders</a></p>
   </div>
 </section>
 

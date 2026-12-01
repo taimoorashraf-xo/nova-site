@@ -82,49 +82,78 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">Checkout / 02</p>
+      <h1>Checkout</h1>
+      <p class="lede">Delivery details and payment. Orders are paid in cash when they arrive.</p>
+    </div>
+    <div class="page-intro-meta">
+      <strong><?= money($total) ?></strong>
+      order total
+    </div>
+  </div>
+</section>
+
+<section class="section section--flush">
   <div class="container">
-    <p class="eyebrow">CHECKOUT</p>
-    <h2 style="font-family:'Space Grotesk';font-size:40px;margin:0 0 24px">Checkout</h2>
-    <?php if ($error): ?><p style="color:#c33"><?= e($error) ?></p><?php endif; ?>
+    <?php if ($error): ?><p class="form-error"><?= e($error) ?></p><?php endif; ?>
     <?php foreach ($notices as $notice): ?>
-      <p style="background:#fff8e1;border:1px solid #f0e0b0;padding:10px 14px;margin:0 0 16px"><?= e($notice) ?></p>
+      <p class="notice"><?= e($notice) ?></p>
     <?php endforeach; ?>
 
     <div class="checkout-grid">
-      <div class="form-card">
+      <div class="panel checkout-form">
         <h2>Delivery details</h2>
         <form method="post">
           <?= csrf_field() ?>
-          <label for="ship-name">Full name</label>
-          <input id="ship-name" name="name" value="<?= e($customer['name']) ?>" required maxlength="120">
-          <label for="ship-address">Address</label>
-          <input id="ship-address" name="address" value="<?= e($customer['address'] ?? '') ?>" required maxlength="255">
-          <label for="ship-city">City</label>
-          <input id="ship-city" name="city" value="<?= e($customer['city'] ?? '') ?>" maxlength="120">
-          <label for="ship-phone">Phone</label>
-          <input id="ship-phone" name="phone" value="<?= e($customer['phone'] ?? '') ?>" required maxlength="40">
-          <label for="payment">Payment</label>
-          <select id="payment" name="payment">
-            <option value="cod">Cash on delivery</option>
-          </select>
-          <p style="color:#777;font-size:13px;margin:4px 0 18px">Online payment is not available yet. Orders are paid in cash on delivery.</p>
-          <button class="btn btn-dark" type="submit">Place order</button>
+          <label class="field" for="ship-name"><span>Full name</span>
+            <input id="ship-name" name="name" value="<?= e($customer['name']) ?>" required maxlength="120">
+          </label>
+          <label class="field" for="ship-address"><span>Address</span>
+            <input id="ship-address" name="address" value="<?= e($customer['address'] ?? '') ?>" required maxlength="255">
+          </label>
+          <div class="field-row">
+            <label class="field" for="ship-city"><span>City</span>
+              <input id="ship-city" name="city" value="<?= e($customer['city'] ?? '') ?>" maxlength="120">
+            </label>
+            <label class="field" for="ship-phone"><span>Phone</span>
+              <input id="ship-phone" name="phone" value="<?= e($customer['phone'] ?? '') ?>" required maxlength="40">
+            </label>
+          </div>
+          <label class="field" for="payment"><span>Payment</span>
+            <select id="payment" name="payment">
+              <option value="cod">Cash on delivery</option>
+            </select>
+          </label>
+          <p class="form-note">Online payment is not available yet. Orders are paid in cash on delivery.</p>
+          <button class="btn btn-dark" type="submit">Place order &rarr;</button>
         </form>
       </div>
 
-      <div class="summary-card">
+      <aside class="order-summary">
         <h2>Order summary</h2>
-        <?php foreach ($items as $it): ?>
-          <div class="summary-line">
-            <span><?= e($it['product']['name']) ?> &times; <?= (int) $it['qty'] ?></span>
-            <span><?= money($it['subtotal']) ?></span>
+        <?php foreach ($items as $it): $p = $it['product']; $image = product_image_path($p['image'] ?? null); ?>
+          <div class="summary-item">
+            <div class="summary-thumb tone-<?= (int) $p['tone'] ?>">
+              <?php if ($image): ?>
+                <img src="<?= e($image) ?>" alt="<?= e($p['name']) ?>">
+              <?php else: ?>
+                <span class="letter"><?= e($p['letter']) ?></span>
+              <?php endif; ?>
+            </div>
+            <div>
+              <span class="name"><?= e($p['name']) ?></span>
+              <span class="qty">Qty <?= (int) $it['qty'] ?> &middot; <?= money($p['price']) ?></span>
+            </div>
+            <span class="amount"><?= money($it['subtotal']) ?></span>
           </div>
         <?php endforeach; ?>
-        <div class="summary-total" style="display:flex;justify-content:space-between">
-          <span>Total</span><span><?= money($total) ?></span>
-        </div>
-      </div>
+        <div class="summary-total"><span>Total</span><span><?= money($total) ?></span></div>
+        <p class="summary-note">Cash on delivery &middot; no online payment is taken. Your delivery details are saved for next time.</p>
+        <a class="text-link" href="cart.php">&larr; Back to cart</a>
+      </aside>
     </div>
   </div>
 </section>

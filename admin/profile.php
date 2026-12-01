@@ -46,7 +46,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 require __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-head"><div><p class="eyebrow">ACCOUNT</p><h1>Account</h1></div></div>
+<div class="page-head"><div><p class="eyebrow">Account / 06</p><h1>Account</h1></div></div>
 
 <div class="grid-eq">
   <div class="card">

@@ -17,12 +17,16 @@ if (!$category) {
     $pageTitle = 'Category not found';
     require __DIR__ . '/partials/header.php';
     ?>
-    <section class="section">
-      <div class="container" style="max-width:600px">
-        <p class="eyebrow">NOT FOUND</p>
-        <h1 style="font-size:40px;letter-spacing:-2px;margin:0 0 12px">Category not found</h1>
-        <p style="color:#666">That collection does not exist. Browse everything instead.</p>
-        <a class="btn btn-dark" href="products.php">All products</a>
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow">404 / Not found</p>
+        <h1>Category <em>not found</em></h1>
+        <p class="lede">That collection does not exist. Browse the full catalogue instead.</p>
+      </div>
+    </section>
+    <section class="section section--flush">
+      <div class="container">
+        <a class="btn btn-dark" href="products.php">All products &rarr;</a>
       </div>
     </section>
     <?php
@@ -40,16 +44,30 @@ $products = $stmt->fetchAll();
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
-  <div class="container">
-    <p class="eyebrow">COLLECTION</p>
-    <h1 style="font-size:46px;letter-spacing:-2px;margin:0 0 6px"><?= e($category['name']) ?></h1>
-    <p style="color:#777;margin:0 0 26px"><?= count($products) ?> <?= count($products) === 1 ? 'piece' : 'pieces' ?> in this collection</p>
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">COLLECTION</p>
+      <h1><?= e($category['name']) ?></h1>
+      <p class="lede">Everything currently available in <?= e($category['name']) ?>, from the SS/26 edit.</p>
+    </div>
+    <div class="page-intro-meta">
+      <strong><?= count($products) ?></strong>
+      <?= count($products) === 1 ? 'piece' : 'pieces' ?> in this collection
+    </div>
+  </div>
+</section>
 
+<section class="section section--flush">
+  <div class="container">
     <?php require __DIR__ . '/partials/category-chips.php'; ?>
 
     <?php if (!$products): ?>
-      <p style="color:#666">Nothing is listed in this collection yet. <a class="text-link" href="products.php">Browse all products &rarr;</a></p>
+      <div class="empty-state">
+        <h2>Nothing here yet.</h2>
+        <p>This collection is being prepared. Browse the full catalogue in the meantime.</p>
+        <a class="btn btn-dark" href="products.php">All products &rarr;</a>
+      </div>
     <?php else: ?>
       <?php require __DIR__ . '/partials/product-grid.php'; ?>
     <?php endif; ?>

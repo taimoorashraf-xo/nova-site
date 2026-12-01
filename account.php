@@ -104,58 +104,75 @@ $flash = take_flash();
 require __DIR__ . '/partials/header.php';
 ?>
 
-<section class="section">
-  <div class="container">
-    <p class="eyebrow">YOUR ACCOUNT</p>
-    <h1 style="font-size:44px;letter-spacing:-2px;margin:0 0 8px">Hello, <?= e($profile['name']) ?></h1>
-    <p style="color:#777;margin:0 0 30px">Member since <?= e(format_datetime($customer['created_at'], 'j M Y')) ?></p>
+<section class="page-intro">
+  <div class="container page-intro-grid">
+    <div>
+      <p class="eyebrow">Account / 06</p>
+      <h1>Hello, <?= e($profile['name']) ?></h1>
+      <p class="lede">Keep your contact details current &mdash; they are used to pre-fill checkout.</p>
+      <div class="account-meta">
+        <span><strong><?= e(format_datetime($customer['created_at'], 'M Y')) ?></strong> member since</span>
+        <span><strong><?= e($profile['email']) ?></strong></span>
+      </div>
+    </div>
+    <div class="page-intro-meta">
+      <strong>06</strong>
+      account settings
+    </div>
+  </div>
+</section>
 
+<section class="section section--flush">
+  <div class="container">
     <?php if ($flash): ?>
-      <p style="background:#eef7ee;color:#217a3c;padding:10px 14px;margin:0 0 20px"><?= e($flash['message']) ?></p>
+      <p class="form-success" style="margin:0 0 20px"><?= e($flash['message']) ?></p>
     <?php endif; ?>
 
-    <div class="checkout-grid">
-      <div class="form-card">
+    <div class="account-grid">
+      <div class="panel">
         <h2>Personal details</h2>
-        <?php if ($profileError !== ''): ?><p style="color:#c33"><?= e($profileError) ?></p><?php endif; ?>
+        <?php if ($profileError !== ''): ?><p class="form-error"><?= e($profileError) ?></p><?php endif; ?>
         <form method="post">
           <?= csrf_field() ?>
           <input type="hidden" name="form" value="profile">
-          <label>Full name
-            <input name="name" value="<?= e($profile['name']) ?>" required maxlength="120">
-          </label>
-          <label>Email
-            <input name="email" type="email" value="<?= e($profile['email']) ?>" required maxlength="190">
-          </label>
-          <label>Phone
-            <input name="phone" value="<?= e($profile['phone']) ?>" maxlength="40">
-          </label>
-          <label>Address
-            <input name="address" value="<?= e($profile['address']) ?>" maxlength="255">
-          </label>
-          <label>City
-            <input name="city" value="<?= e($profile['city']) ?>" maxlength="120">
-          </label>
+          <div class="field-grid">
+            <label class="field" for="account-name"><span>Full name</span>
+              <input id="account-name" name="name" value="<?= e($profile['name']) ?>" required maxlength="120">
+            </label>
+            <label class="field" for="account-email"><span>Email</span>
+              <input id="account-email" name="email" type="email" value="<?= e($profile['email']) ?>" required maxlength="190">
+            </label>
+            <label class="field" for="account-phone"><span>Phone</span>
+              <input id="account-phone" name="phone" value="<?= e($profile['phone']) ?>" maxlength="40">
+            </label>
+            <label class="field" for="account-city"><span>City</span>
+              <input id="account-city" name="city" value="<?= e($profile['city']) ?>" maxlength="120">
+            </label>
+            <label class="field full" for="account-address"><span>Address</span>
+              <input id="account-address" name="address" value="<?= e($profile['address']) ?>" maxlength="255">
+            </label>
+          </div>
           <button class="btn btn-dark" type="submit">Save details</button>
         </form>
       </div>
 
-      <div class="form-card">
+      <div class="panel">
         <h2>Password</h2>
-        <?php if ($passwordError !== ''): ?><p style="color:#c33"><?= e($passwordError) ?></p><?php endif; ?>
+        <p class="form-note">Use at least 8 characters. Changing it signs out other sessions.</p>
+        <?php if ($passwordError !== ''): ?><p class="form-error"><?= e($passwordError) ?></p><?php endif; ?>
         <form method="post">
           <?= csrf_field() ?>
           <input type="hidden" name="form" value="password">
-          <label>Current password
-            <input name="current_password" type="password" required>
+          <label class="field" for="account-current"><span>Current password</span>
+            <input id="account-current" name="current_password" type="password" required>
           </label>
-          <label>New password
-            <input name="password" type="password" required minlength="8">
+          <label class="field" for="account-new"><span>New password</span>
+            <input id="account-new" name="password" type="password" required minlength="8">
           </label>
-          <label>Confirm new password
-            <input name="password_confirm" type="password" required minlength="8">
+          <label class="field" for="account-confirm"><span>Confirm new password</span>
+            <input id="account-confirm" name="password_confirm" type="password" required minlength="8">
           </label>
-          <button class="btn btn-light" type="submit">Update password</button>
+          <button class="btn" type="submit">Update password</button>
         </form>
       </div>
     </div>
