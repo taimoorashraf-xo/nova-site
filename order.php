@@ -39,8 +39,7 @@ $itemsStmt->execute([$order['id']]);
 $items = $itemsStmt->fetchAll();
 
 $status = (string) $order['status'];
-$knownStatuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
-$statusClass = 'status-tag status-tag--' . (in_array($status, $knownStatuses, true) ? $status : 'pending');
+$statusClass = order_status_class($status);
 ?>
 
 <section class="page-intro">

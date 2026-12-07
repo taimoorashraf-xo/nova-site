@@ -12,6 +12,14 @@
     }
   });
 
+  // Show-password controls, so a typo is visible before submitting.
+  document.querySelectorAll('[data-toggle-password]').forEach(function (box) {
+    box.addEventListener('change', function () {
+      var field = document.getElementById(box.getAttribute('data-toggle-password'));
+      if (field) field.type = box.checked ? 'text' : 'password';
+    });
+  });
+
   if (!reduceMotion) {
     // Scroll reveal: only elements that start below the fold are hidden and
     // observed, so nothing visible on load ever flashes.

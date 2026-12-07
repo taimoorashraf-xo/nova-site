@@ -27,6 +27,10 @@ if (!defined('NOVA_BOOTSTRAPPED')) {
             . "font-src 'self' https://fonts.gstatic.com; script-src 'self'; "
             . "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         );
+        // Session-bound forms (CSRF tokens, carts, admin data) must never be
+        // served from a stale browser cache.
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
     }
 
     // Last-resort handler: never expose SQL, paths or traces to visitors.

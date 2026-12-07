@@ -7,7 +7,7 @@ require_admin_login($db);
 $admin = current_admin($db);
 $active = 'orders';
 $pageTitle = 'Orders';
-$statuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+$statuses = order_statuses();
 $statusFilter = (string) ($_GET['status'] ?? '');
 if (!in_array($statusFilter, $statuses, true)) {
     $statusFilter = '';

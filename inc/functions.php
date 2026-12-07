@@ -17,6 +17,17 @@ function line_total($price, int $quantity): float {
     return round((float) $price * $quantity, 2);
 }
 
+/** The statuses the order workflow accepts. */
+function order_statuses(): array {
+    return ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+}
+
+/** CSS class for a stored order status, falling back to pending. */
+function order_status_class(string $status): string {
+    return 'status-tag status-tag--'
+        . (in_array($status, order_statuses(), true) ? $status : 'pending');
+}
+
 /** Human-readable label for a stored payment method code. */
 function payment_label(?string $method): string {
     $method = trim((string) $method);
@@ -150,10 +161,15 @@ function take_flash() {
 
 // ---------- Customer auth ----------
 function current_customer(PDO $db) {
+    static $cache = [];
     if (empty($_SESSION['customer_id'])) return null;
-    $stmt = $db->prepare("SELECT * FROM customers WHERE id = ?");
-    $stmt->execute([$_SESSION['customer_id']]);
-    return $stmt->fetch() ?: null;
+    $id = (int) $_SESSION['customer_id'];
+    if (!array_key_exists($id, $cache)) {
+        $stmt = $db->prepare("SELECT * FROM customers WHERE id = ?");
+        $stmt->execute([$id]);
+        $cache[$id] = $stmt->fetch() ?: null;
+    }
+    return $cache[$id];
 }
 
 function require_customer_login() {
@@ -195,10 +211,15 @@ function save_customer_contact(PDO $db, int $customerId, array $contact): void {
 
 // ---------- Admin auth ----------
 function current_admin(PDO $db) {
+    static $cache = [];
     if (empty($_SESSION['admin_id'])) return null;
-    $stmt = $db->prepare("SELECT * FROM admins WHERE id = ?");
-    $stmt->execute([$_SESSION['admin_id']]);
-    return $stmt->fetch() ?: null;
+    $id = (int) $_SESSION['admin_id'];
+    if (!array_key_exists($id, $cache)) {
+        $stmt = $db->prepare("SELECT * FROM admins WHERE id = ?");
+        $stmt->execute([$id]);
+        $cache[$id] = $stmt->fetch() ?: null;
+    }
+    return $cache[$id];
 }
 
 function require_admin_login(?PDO $db = null) {
@@ -215,9 +236,18 @@ function admin_count(PDO $db) {
 
 // ---------- Cart (session-based: product_id => quantity) ----------
 function cart_items(PDO $db) {
+    static $cache = [];
+
     if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) return [];
     $ids = array_keys($_SESSION['cart']);
     if (!$ids) return [];
+
+    // Reuse the lookup while the session cart is unchanged in this request.
+    $cacheKey = md5(serialize($_SESSION['cart']));
+    if (array_key_exists($cacheKey, $cache)) {
+        return $cache[$cacheKey];
+    }
+
     $in = implode(',', array_fill(0, count($ids), '?'));
     $stmt = $db->prepare("SELECT * FROM products WHERE id IN ($in)");
     $stmt->execute($ids);
@@ -229,7 +259,7 @@ function cart_items(PDO $db) {
         if ($qty < 1) continue;
         $items[] = ['product' => $p, 'qty' => $qty, 'subtotal' => line_total($p['price'], $qty)];
     }
-    return $items;
+    return $cache[$cacheKey] = $items;
 }
 
 function cart_count(?PDO $db = null) {

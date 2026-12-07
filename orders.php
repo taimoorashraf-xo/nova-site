@@ -11,12 +11,16 @@ $stmt = $db->prepare("SELECT * FROM orders WHERE customer_id = ? ORDER BY id DES
 $stmt->execute([$_SESSION['customer_id']]);
 $orders = $stmt->fetchAll();
 
-$itemStmt = $db->prepare("SELECT * FROM order_items WHERE order_id = ?");
-
-$statusClass = static function (string $status): string {
-    $known = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
-    return 'status-tag status-tag--' . (in_array($status, $known, true) ? $status : 'pending');
-};
+$orderItems = [];
+if ($orders) {
+    $ids = array_column($orders, 'id');
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $itemStmt = $db->prepare("SELECT * FROM order_items WHERE order_id IN ($in) ORDER BY id");
+    $itemStmt->execute($ids);
+    foreach ($itemStmt->fetchAll() as $it) {
+        $orderItems[(int) $it['order_id']][] = $it;
+    }
+}
 
 require __DIR__ . '/partials/header.php';
 ?>
@@ -47,7 +51,7 @@ require __DIR__ . '/partials/header.php';
       </div>
     <?php else: ?>
       <div class="order-list">
-        <?php foreach ($orders as $o): $itemStmt->execute([$o['id']]); $items = $itemStmt->fetchAll(); ?>
+        <?php foreach ($orders as $o): $items = $orderItems[(int) $o['id']] ?? []; ?>
           <article class="order-card">
             <div>
               <h2 class="order-number">Order #<?= (int) $o['id'] ?></h2>
@@ -59,7 +63,7 @@ require __DIR__ . '/partials/header.php';
               </ul>
             </div>
             <div class="order-side">
-              <span class="<?= e($statusClass((string) $o['status'])) ?>"><?= e(ucfirst($o['status'])) ?></span>
+              <span class="<?= e(order_status_class((string) $o['status'])) ?>"><?= e(ucfirst($o['status'])) ?></span>
               <p class="order-total" style="margin:0"><?= money($o['total']) ?></p>
               <span class="mono muted"><?= count($items) ?> <?= count($items) === 1 ? 'piece' : 'pieces' ?></span>
               <a class="text-link" href="order.php?id=<?= (int) $o['id'] ?>">View order details &rarr;</a>

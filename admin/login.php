@@ -17,7 +17,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
     $email = trim((string) ($_POST['email'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
+    // Trim accidental copy/paste whitespace around the password.
+    $password = trim((string) ($_POST['password'] ?? ''));
 
     if ($email === '' || $password === '') {
         $error = 'Please enter your email and password.';
@@ -72,13 +73,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
           <input id="admin-email" name="email" type="email" placeholder="you@example.com" required maxlength="190" autocomplete="username">
         </label>
         <label class="field" for="admin-password"><span>Password</span>
-          <input id="admin-password" name="password" type="password" placeholder="Your password" required autocomplete="current-password">
+          <input id="admin-password" name="password" type="password" placeholder="Your password" required autocomplete="off">
         </label>
+        <label class="check-row" style="margin:-6px 0 16px"><input type="checkbox" data-toggle-password="admin-password"> Show password</label>
         <button class="btn btn-dark" type="submit">Log in &rarr;</button>
       </form>
-      <p class="muted-note">Demo administration &middot; <a href="../index.php">Back to the store</a></p>
+      <p class="muted-note">Demo administration &middot; <a href="../login.php">Customer sign in</a> &middot; <a href="../index.php">Back to the store</a></p>
     </div>
   </div>
 </div>
+<script src="../js/app.js"></script>
 </body>
 </html>

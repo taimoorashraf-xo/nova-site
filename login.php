@@ -14,7 +14,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
     $email = trim((string) ($_POST['email'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
+    // Trim accidental copy/paste whitespace around the password.
+    $password = trim((string) ($_POST['password'] ?? ''));
 
     if ($email === '' || $password === '') {
         $error = 'Please enter your email and password.';
@@ -59,11 +60,12 @@ require __DIR__ . '/partials/header.php';
           <input id="login-email" name="email" type="email" placeholder="you@example.com" required maxlength="190" autocomplete="email">
         </label>
         <label class="field" for="login-password"><span>Password</span>
-          <input id="login-password" name="password" type="password" placeholder="Your password" required autocomplete="current-password">
+          <input id="login-password" name="password" type="password" placeholder="Your password" required autocomplete="off">
         </label>
+        <label class="form-check"><input type="checkbox" data-toggle-password="login-password"> Show password</label>
         <button class="btn btn-dark" type="submit">Log in &rarr;</button>
       </form>
-      <div class="auth-switch">No account? <a href="signup.php">Create one</a></div>
+      <div class="auth-switch">No account? <a href="signup.php">Create one</a> &middot; <a href="admin/login.php">Administrator sign in</a></div>
     </div>
   </div>
 </section>

@@ -42,9 +42,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $_SESSION['admin_id'] = $db->lastInsertId();
             $_SESSION['last_activity'] = time();
             redirect('dashboard.php');
-        } catch (PDOException $ex) {
-            error_log('[NOVA] Admin setup failed: ' . $ex->getMessage());
-            $error = 'Could not create the administrator account. Please try again.';
         } catch (Throwable $ex) {
             error_log('[NOVA] Admin setup failed: ' . $ex->getMessage());
             $error = 'Could not create the administrator account. Please try again.';

@@ -5,10 +5,6 @@ require __DIR__ . '/../inc/functions.php';
 $db = get_db();
 require_admin_login($db);
 $admin = current_admin($db);
-if (!$admin) {
-    unset($_SESSION['admin_id']);
-    redirect('login.php');
-}
 $active = 'account';
 $pageTitle = 'Account';
 $error = '';
